@@ -1,16 +1,17 @@
 use serde::{Deserialize, Serialize};
 
+use super::body::PhysicsProps;
 use super::transform::Transform;
 
 pub type ObjectId = u64;
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Shape {
     Rectangle { width: f32, height: f32 },
     Circle { radius: f32 },
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Object {
     pub id: ObjectId,
     pub name: String,
@@ -18,6 +19,7 @@ pub struct Object {
     pub shape: Shape,
     pub color: [f32; 4],
     pub visible: bool,
+    pub physics: PhysicsProps,
 }
 
 impl Object {

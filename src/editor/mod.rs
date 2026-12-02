@@ -4,9 +4,11 @@ mod history;
 use egui_macroquad::egui;
 use macroquad::prelude::*;
 
+use crate::core::body::BodyType;
 use crate::core::object::{Object, ObjectId, Shape};
 use crate::core::scene::Scene;
-use crate::renderer::ViewCamera;
+use crate::engine::{PlayMode, Playback};
+use crate::renderer::{DebugView, ViewCamera};
 use history::History;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -44,6 +46,9 @@ pub struct EditorState {
     pub tool: Tool,
     pub snap: bool,
     pub snap_step: f32,
+    pub playback: Playback,
+    pub debug: DebugView,
+    pub impulse: [f32; 2],
     history: History,
     drag: Drag,
     panning: bool,
@@ -56,10 +61,20 @@ impl EditorState {
     pub fn new(scene: &Scene) -> Self {
         Self {
             selected: None,
-            camera: ViewCamera::default(),
+            camera: ViewCamera {
+                offset: [0.0, 60.0],
+                zoom: 1.0,
+            },
             tool: Tool::Select,
             snap: false,
             snap_step: 10.0,
+            playback: Playback::default(),
+            debug: DebugView {
+                shapes: false,
+                velocities: true,
+                contacts: true,
+            },
+            impulse: [800.0, -200.0],
             history: History::new(scene),
             drag: Drag::None,
             panning: false,
@@ -69,18 +84,25 @@ impl EditorState {
         }
     }
 
+    fn editing(&self) -> bool {
+        self.playback.mode() == PlayMode::Stopped
+    }
+
     pub fn commit(&mut self, scene: &Scene) {
+        if !self.editing() {
+            return;
+        }
         self.history.update(scene, mouse_busy());
     }
 
     fn undo_now(&mut self, scene: &mut Scene) {
-        if self.history.undo(scene) {
+        if self.editing() && self.history.undo(scene) {
             self.validate_selection(scene);
         }
     }
 
     fn redo_now(&mut self, scene: &mut Scene) {
-        if self.history.redo(scene) {
+        if self.editing() && self.history.redo(scene) {
             self.validate_selection(scene);
         }
     }
@@ -117,23 +139,32 @@ fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
 }
 
 pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorState) -> egui::Rect {
+    let editing = state.editing();
+
     egui::TopBottomPanel::top("toolbar").show(ctx, |ui| {
         ui.horizontal(|ui| {
-            for (tool, label) in TOOLS {
-                ui.selectable_value(&mut state.tool, tool, label);
-            }
+            ui.add_enabled_ui(editing, |ui| {
+                for (tool, label) in TOOLS {
+                    ui.selectable_value(&mut state.tool, tool, label);
+                }
+            });
             ui.separator();
             ui.checkbox(&mut state.snap, "Snap");
             ui.add(egui::DragValue::new(&mut state.snap_step).speed(1.0));
             ui.separator();
+            ui.label("Debug:");
+            ui.checkbox(&mut state.debug.shapes, "Shapes");
+            ui.checkbox(&mut state.debug.velocities, "Velocity");
+            ui.checkbox(&mut state.debug.contacts, "Contacts");
+            ui.separator();
             if ui
-                .add_enabled(state.history.can_undo(), egui::Button::new("Undo"))
+                .add_enabled(editing && state.history.can_undo(), egui::Button::new("Undo"))
                 .clicked()
             {
                 state.undo_now(scene);
             }
             if ui
-                .add_enabled(state.history.can_redo(), egui::Button::new("Redo"))
+                .add_enabled(editing && state.history.can_redo(), egui::Button::new("Redo"))
                 .clicked()
             {
                 state.redo_now(scene);
@@ -142,9 +173,49 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
     });
 
     egui::TopBottomPanel::bottom("timeline")
-        .default_height(180.0)
+        .default_height(110.0)
         .show(ctx, |ui| {
             ui.heading("Timeline");
+            ui.horizontal(|ui| {
+                let mode = state.playback.mode();
+                let play_label = if mode == PlayMode::Playing { "Pause" } else { "Play" };
+                if ui.button(play_label).clicked() {
+                    if mode == PlayMode::Playing {
+                        state.playback.pause();
+                    } else {
+                        state.playback.play(scene);
+                    }
+                }
+                if ui.button("Stop").clicked() {
+                    state.playback.stop(scene);
+                    state.validate_selection(scene);
+                }
+                if ui.button("Step").clicked() {
+                    state.playback.step_once(scene);
+                }
+                ui.label(format!("Time: {:.2}s", state.playback.time()));
+            });
+            ui.horizontal(|ui| {
+                let running = state.playback.mode() != PlayMode::Stopped;
+                ui.label("Impulse");
+                ui.add(egui::DragValue::new(&mut state.impulse[0]).speed(10.0));
+                ui.add(egui::DragValue::new(&mut state.impulse[1]).speed(10.0));
+                let impulse = state.impulse;
+                if ui
+                    .add_enabled(running, egui::Button::new("Apply to selected"))
+                    .clicked()
+                {
+                    if let Some(id) = state.selected {
+                        state.playback.apply_impulse(id, impulse);
+                    }
+                }
+                if ui
+                    .add_enabled(running, egui::Button::new("Apply to all"))
+                    .clicked()
+                {
+                    state.playback.apply_impulse_all(impulse);
+                }
+            });
         });
 
     egui::SidePanel::left("hierarchy")
@@ -152,19 +223,33 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
         .show(ctx, |ui| {
             ui.heading("Hierarchy");
             ui.separator();
-            ui.horizontal(|ui| {
-                if ui.button("+ Rectangle").clicked() {
-                    let id = scene.add(
-                        "Rectangle",
-                        Shape::Rectangle { width: 100.0, height: 100.0 },
-                        state.camera.offset,
-                    );
-                    state.selected = Some(id);
-                }
-                if ui.button("+ Circle").clicked() {
-                    let id = scene.add("Circle", Shape::Circle { radius: 50.0 }, state.camera.offset);
-                    state.selected = Some(id);
-                }
+            ui.add_enabled_ui(editing, |ui| {
+                ui.horizontal(|ui| {
+                    if ui.button("+ Rectangle").clicked() {
+                        let id = scene.add(
+                            "Rectangle",
+                            Shape::Rectangle { width: 100.0, height: 100.0 },
+                            state.camera.offset,
+                        );
+                        state.selected = Some(id);
+                    }
+                    if ui.button("+ Circle").clicked() {
+                        let id = scene.add("Circle", Shape::Circle { radius: 50.0 }, state.camera.offset);
+                        state.selected = Some(id);
+                    }
+                    if ui.button("+ Ground").clicked() {
+                        let id = scene.add(
+                            "Ground",
+                            Shape::Rectangle { width: 1600.0, height: 40.0 },
+                            [state.camera.offset[0], state.camera.offset[1] + 240.0],
+                        );
+                        if let Some(obj) = scene.get_mut(id) {
+                            obj.physics.body_type = BodyType::Static;
+                            obj.color = [0.35, 0.35, 0.35, 1.0];
+                        }
+                        state.selected = Some(id);
+                    }
+                });
             });
             ui.separator();
             for obj in &scene.objects {
@@ -175,29 +260,37 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
             }
             if let Some(id) = state.selected {
                 ui.separator();
-                ui.horizontal(|ui| {
-                    if ui.button("Duplicate").clicked() {
-                        if let Some(new_id) = scene.duplicate(id) {
-                            state.selected = Some(new_id);
+                ui.add_enabled_ui(editing, |ui| {
+                    ui.horizontal(|ui| {
+                        if ui.button("Duplicate").clicked() {
+                            if let Some(new_id) = scene.duplicate(id) {
+                                state.selected = Some(new_id);
+                            }
                         }
-                    }
-                    if ui.button("Delete").clicked() {
-                        scene.remove(id);
-                        state.selected = None;
-                    }
+                        if ui.button("Delete").clicked() {
+                            scene.remove(id);
+                            state.selected = None;
+                        }
+                    });
                 });
             }
         });
 
     egui::SidePanel::right("inspector")
-        .default_width(260.0)
+        .default_width(280.0)
         .show(ctx, |ui| {
             ui.heading("Inspector");
             ui.separator();
-            match state.selected.and_then(|id| scene.get_mut(id)) {
-                Some(obj) => inspector_ui(ui, obj),
-                None => {
+            match state.selected {
+                Some(id) if scene.get(id).is_some() => {
+                    if let Some(obj) = scene.get_mut(id) {
+                        ui.add_enabled_ui(editing, |ui| inspector_ui(ui, obj));
+                    }
+                }
+                _ => {
                     ui.label("No selection");
+                    ui.separator();
+                    ui.add_enabled_ui(editing, |ui| scene_ui(ui, scene));
                 }
             }
         });
@@ -206,6 +299,15 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
     state.keyboard_captured = ctx.wants_keyboard_input();
 
     ctx.available_rect()
+}
+
+fn scene_ui(ui: &mut egui::Ui, scene: &mut Scene) {
+    ui.label("Scene");
+    ui.horizontal(|ui| {
+        ui.label("Gravity");
+        ui.add(egui::DragValue::new(&mut scene.gravity[0]).speed(5.0));
+        ui.add(egui::DragValue::new(&mut scene.gravity[1]).speed(5.0));
+    });
 }
 
 fn inspector_ui(ui: &mut egui::Ui, obj: &mut Object) {
@@ -248,6 +350,50 @@ fn inspector_ui(ui: &mut egui::Ui, obj: &mut Object) {
     }
 
     ui.separator();
+    ui.label("Physics");
+    let p = &mut obj.physics;
+    egui::ComboBox::from_label("Body Type")
+        .selected_text(p.body_type.label())
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut p.body_type, BodyType::Static, "Static");
+            ui.selectable_value(&mut p.body_type, BodyType::Dynamic, "Dynamic");
+            ui.selectable_value(&mut p.body_type, BodyType::Kinematic, "Kinematic");
+        });
+    ui.horizontal(|ui| {
+        ui.label("Mass");
+        ui.add(egui::DragValue::new(&mut p.mass).speed(0.05));
+    });
+    ui.horizontal(|ui| {
+        ui.label("Gravity Scale");
+        ui.add(egui::DragValue::new(&mut p.gravity_scale).speed(0.05));
+    });
+    ui.horizontal(|ui| {
+        ui.label("Linear Velocity");
+        ui.add(egui::DragValue::new(&mut p.linear_velocity[0]).speed(1.0));
+        ui.add(egui::DragValue::new(&mut p.linear_velocity[1]).speed(1.0));
+    });
+    ui.horizontal(|ui| {
+        ui.label("Angular Velocity");
+        ui.add(egui::DragValue::new(&mut p.angular_velocity).speed(1.0).suffix("°/s"));
+    });
+    ui.horizontal(|ui| {
+        ui.label("Friction");
+        ui.add(egui::DragValue::new(&mut p.friction).speed(0.01));
+    });
+    ui.horizontal(|ui| {
+        ui.label("Restitution");
+        ui.add(egui::DragValue::new(&mut p.restitution).speed(0.01));
+    });
+    ui.horizontal(|ui| {
+        ui.label("Linear Damping");
+        ui.add(egui::DragValue::new(&mut p.linear_damping).speed(0.01));
+    });
+    ui.horizontal(|ui| {
+        ui.label("Angular Damping");
+        ui.add(egui::DragValue::new(&mut p.angular_damping).speed(0.01));
+    });
+
+    ui.separator();
     ui.horizontal(|ui| {
         ui.label("Color");
         ui.color_edit_button_rgba_unmultiplied(&mut obj.color);
@@ -256,6 +402,18 @@ fn inspector_ui(ui: &mut egui::Ui, obj: &mut Object) {
 
 pub fn handle_shortcuts(scene: &mut Scene, state: &mut EditorState) {
     if state.keyboard_captured {
+        return;
+    }
+
+    if is_key_pressed(KeyCode::Space) {
+        if state.playback.mode() == PlayMode::Playing {
+            state.playback.pause();
+        } else {
+            state.playback.play(scene);
+        }
+    }
+
+    if !state.editing() {
         return;
     }
 
@@ -341,10 +499,12 @@ pub fn handle_viewport_input(viewport: &egui::Rect, scene: &mut Scene, state: &m
 
     let world = state.camera.screen_to_world(mouse, center);
 
-    if inside && is_mouse_button_pressed(MouseButton::Left) {
-        begin_left_press(scene, state, world);
-    } else if is_mouse_button_down(MouseButton::Left) {
-        update_drag(scene, state, world);
+    if state.editing() {
+        if inside && is_mouse_button_pressed(MouseButton::Left) {
+            begin_left_press(scene, state, world);
+        } else if is_mouse_button_down(MouseButton::Left) {
+            update_drag(scene, state, world);
+        }
     }
 
     if is_mouse_button_released(MouseButton::Left) {
@@ -444,6 +604,9 @@ fn update_drag(scene: &mut Scene, state: &mut EditorState, world: [f32; 2]) {
 }
 
 pub fn draw_gizmo(scene: &Scene, state: &EditorState, center: [f32; 2]) {
+    if !state.editing() {
+        return;
+    }
     if let Some(obj) = state.selected.and_then(|id| scene.get(id)) {
         gizmo::draw(obj, state.tool, &state.camera, center);
     }

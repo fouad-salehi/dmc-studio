@@ -1,5 +1,6 @@
 use macroquad::prelude::*;
 
+use crate::core::body::BodyType;
 use crate::core::object::{ObjectId, Shape};
 use crate::core::scene::Scene;
 
@@ -105,6 +106,74 @@ pub fn draw_scene(
                     draw_circle_lines(c[0], c[1], r, 2.0, outline);
                 }
             }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DebugView {
+    pub shapes: bool,
+    pub velocities: bool,
+    pub contacts: bool,
+}
+
+pub fn draw_physics_debug(
+    scene: &Scene,
+    camera: &ViewCamera,
+    view: &DebugView,
+    contacts: &[[f32; 2]],
+    center: [f32; 2],
+) {
+    if view.shapes {
+        for obj in &scene.objects {
+            let color = match obj.physics.body_type {
+                BodyType::Static => Color::new(0.6, 0.6, 0.6, 0.9),
+                BodyType::Dynamic => Color::new(0.2, 1.0, 0.4, 0.9),
+                BodyType::Kinematic => Color::new(1.0, 0.8, 0.2, 0.9),
+            };
+            match obj.shape {
+                Shape::Rectangle { .. } => {
+                    if let Some(corners) = obj.world_corners() {
+                        for i in 0..4 {
+                            let a = camera.world_to_screen(corners[i], center);
+                            let b = camera.world_to_screen(corners[(i + 1) % 4], center);
+                            draw_line(a[0], a[1], b[0], b[1], 1.5, color);
+                        }
+                    }
+                }
+                Shape::Circle { radius } => {
+                    let c = camera.world_to_screen(obj.transform.position, center);
+                    let r = radius * obj.transform.scale[0].abs() * camera.zoom;
+                    let (s, co) = obj.transform.rotation.to_radians().sin_cos();
+                    draw_circle_lines(c[0], c[1], r, 1.5, color);
+                    draw_line(c[0], c[1], c[0] + co * r, c[1] + s * r, 1.5, color);
+                }
+            }
+        }
+    }
+
+    if view.velocities {
+        for obj in scene
+            .objects
+            .iter()
+            .filter(|o| o.physics.body_type != BodyType::Static)
+        {
+            let v = obj.physics.linear_velocity;
+            if v[0].abs() + v[1].abs() < 1.0 {
+                continue;
+            }
+            let p = obj.transform.position;
+            let a = camera.world_to_screen(p, center);
+            let b = camera.world_to_screen([p[0] + v[0] * 0.25, p[1] + v[1] * 0.25], center);
+            draw_line(a[0], a[1], b[0], b[1], 2.0, SKYBLUE);
+            draw_circle(b[0], b[1], 3.0, SKYBLUE);
+        }
+    }
+
+    if view.contacts {
+        for c in contacts {
+            let s = camera.world_to_screen(*c, center);
+            draw_circle(s[0], s[1], 4.0, RED);
         }
     }
 }

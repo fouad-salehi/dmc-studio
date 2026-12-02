@@ -1,12 +1,24 @@
 use serde::{Deserialize, Serialize};
 
+use super::body::PhysicsProps;
 use super::object::{Object, ObjectId, Shape};
 use super::transform::Transform;
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Scene {
     pub objects: Vec<Object>,
+    pub gravity: [f32; 2],
     next_id: ObjectId,
+}
+
+impl Default for Scene {
+    fn default() -> Self {
+        Self {
+            objects: Vec::new(),
+            gravity: [0.0, 980.0],
+            next_id: 0,
+        }
+    }
 }
 
 impl Scene {
@@ -27,6 +39,7 @@ impl Scene {
             shape,
             color: [0.9, 0.9, 0.9, 1.0],
             visible: true,
+            physics: PhysicsProps::default(),
         });
         id
     }
