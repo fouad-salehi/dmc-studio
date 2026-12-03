@@ -1,0 +1,13 @@
+[book]
+title = "DMC Studio: Concepts Guide"
+authors = ["DMC Studio"]
+description = "A complete guide to the concepts and tools of DMC Studio (Dynamic Motion Craft)"
+language = "en"
+src = "src"
+
+[build]
+build-dir = "../target/book"
+
+[output.html]
+default-theme = "navy"
+preferred-dark-theme = "navy"
