@@ -1,1 +1,39 @@
-/target
+# ===== Rust =====
+/target/
+**/*.rs.bk
+*.pdb
+
+# ===== IDE / Editor =====
+.vscode/*
+!.vscode/launch.json
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ===== Secrets / Env =====
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# ===== Logs / Temp =====
+*.log
+logs/
+*.tmp
+*.bak
+
+# ===== Book (mdBook build output) =====
+book/book/
+
+# ===== Crash dumps =====
+*.dmp
