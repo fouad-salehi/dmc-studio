@@ -185,3 +185,30 @@ mod tests {
         assert!((y - 230.0).abs() < 3.0, "cube y = {y}");
     }
 }
+
+    // Fix tunneling: enable CCD and thicken the ground - 12/3/2026 11:23 PM
+    #[test]
+    fn heavy_box_does_not_pass_through_ground() {
+        let mut scene = Scene::new();
+        let ground = scene.add(
+            "Ground",
+            Shape::Rectangle { width: 1600.0, height: 40.0 },
+            [0.0, 300.0],
+        );
+        scene.get_mut(ground).unwrap().physics.body_type = BodyType::Static;
+        let cube = scene.add(
+            "Cube",
+            Shape::Rectangle { width: 100.0, height: 100.0 },
+            [0.0, -500.0],
+        );
+        scene.get_mut(cube).unwrap().physics.mass = 100.0;
+
+        let mut world = PhysicsWorld::new(&scene);
+        for _ in 0..600 {
+            world.step();
+        }
+        world.write_back(&mut scene);
+
+        let y = scene.get(cube).unwrap().transform.position[1];
+        assert!(y < 240.0, "cube y = {y}");
+    }
