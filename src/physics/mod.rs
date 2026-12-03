@@ -186,7 +186,6 @@ mod tests {
     }
 }
 
-    // Fix tunneling: enable CCD and thicken the ground - 12/3/2026 11:23 PM
     #[test]
     fn heavy_box_does_not_pass_through_ground() {
         let mut scene = Scene::new();

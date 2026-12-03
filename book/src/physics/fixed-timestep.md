@@ -38,3 +38,8 @@ The screen currently shows the latest step directly, with no smoothing between s
 
 - [Play, Pause and Stop](playback.md)
 - [Visual Debugging](debugging.md)
+
+
+## 12/3/2026
+
+- **A fast or heavy object passes through the ground:** in one step the object moved farther than the ground is thick. Use a thicker ground, because a thin ground is easy to skip over. DMC Studio also enables continuous collision detection (CCD) for every body, which checks the whole path of a step and prevents most of these cases.
