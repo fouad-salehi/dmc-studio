@@ -2,12 +2,14 @@ use serde::{Deserialize, Serialize};
 
 use super::body::PhysicsProps;
 use super::object::{Object, ObjectId, Shape};
+use super::timeline::Timeline;
 use super::transform::Transform;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Scene {
     pub objects: Vec<Object>,
     pub gravity: [f32; 2],
+    pub timeline: Timeline,
     next_id: ObjectId,
 }
 
@@ -16,6 +18,7 @@ impl Default for Scene {
         Self {
             objects: Vec::new(),
             gravity: [0.0, 980.0],
+            timeline: Timeline::default(),
             next_id: 0,
         }
     }
@@ -46,6 +49,7 @@ impl Scene {
 
     pub fn remove(&mut self, id: ObjectId) {
         self.objects.retain(|o| o.id != id);
+        self.timeline.remove_object(id);
     }
 
     pub fn get(&self, id: ObjectId) -> Option<&Object> {
@@ -65,6 +69,11 @@ impl Scene {
         copy.transform.position[1] += 20.0;
         let new_id = copy.id;
         self.objects.push(copy);
+        self.timeline.copy_object_tracks(id, new_id);
         Some(new_id)
+    }
+
+    pub fn apply_timeline(&mut self, time: f32) {
+        self.timeline.apply(&mut self.objects, time);
     }
 }
