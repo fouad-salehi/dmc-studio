@@ -1,15 +1,19 @@
 mod gizmo;
 mod history;
+mod timeline_panel;
 
 use egui_macroquad::egui;
 use macroquad::prelude::*;
 
+use crate::animation::Easing;
 use crate::core::body::BodyType;
 use crate::core::object::{Object, ObjectId, Shape};
 use crate::core::scene::Scene;
+use crate::core::timeline::{Property, Timeline};
 use crate::engine::{PlayMode, Playback};
 use crate::renderer::{DebugView, ViewCamera};
 use history::History;
+use timeline_panel::TimelineView;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum Tool {
@@ -49,6 +53,7 @@ pub struct EditorState {
     pub playback: Playback,
     pub debug: DebugView,
     pub impulse: [f32; 2],
+    pub timeline_view: TimelineView,
     history: History,
     drag: Drag,
     panning: bool,
@@ -75,6 +80,7 @@ impl EditorState {
                 contacts: true,
             },
             impulse: [800.0, -200.0],
+            timeline_view: TimelineView::default(),
             history: History::new(scene),
             drag: Drag::None,
             panning: false,
@@ -113,6 +119,26 @@ impl EditorState {
                 self.selected = None;
             }
         }
+    }
+
+    fn scrub_to(&mut self, scene: &mut Scene, time: f32) {
+        let duration = scene.timeline.duration;
+        let time = scene.timeline.snap(time.clamp(0.0, duration));
+        self.timeline_view.playhead = time;
+        scene.apply_timeline(time);
+        self.history.rebase(scene);
+    }
+
+    fn reapply_timeline(&mut self, scene: &mut Scene) {
+        scene.apply_timeline(self.timeline_view.playhead);
+    }
+
+    fn step_frames(&mut self, scene: &mut Scene, delta: i32) {
+        let frame = scene.timeline.time_to_frame(self.timeline_view.playhead) as i32;
+        let total = scene.timeline.total_frames() as i32;
+        let target = (frame + delta).clamp(0, total);
+        let time = scene.timeline.frame_to_time(target as u32);
+        self.scrub_to(scene, time);
     }
 }
 
@@ -173,49 +199,9 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
     });
 
     egui::TopBottomPanel::bottom("timeline")
-        .default_height(110.0)
+        .default_height(260.0)
         .show(ctx, |ui| {
-            ui.heading("Timeline");
-            ui.horizontal(|ui| {
-                let mode = state.playback.mode();
-                let play_label = if mode == PlayMode::Playing { "Pause" } else { "Play" };
-                if ui.button(play_label).clicked() {
-                    if mode == PlayMode::Playing {
-                        state.playback.pause();
-                    } else {
-                        state.playback.play(scene);
-                    }
-                }
-                if ui.button("Stop").clicked() {
-                    state.playback.stop(scene);
-                    state.validate_selection(scene);
-                }
-                if ui.button("Step").clicked() {
-                    state.playback.step_once(scene);
-                }
-                ui.label(format!("Time: {:.2}s", state.playback.time()));
-            });
-            ui.horizontal(|ui| {
-                let running = state.playback.mode() != PlayMode::Stopped;
-                ui.label("Impulse");
-                ui.add(egui::DragValue::new(&mut state.impulse[0]).speed(10.0));
-                ui.add(egui::DragValue::new(&mut state.impulse[1]).speed(10.0));
-                let impulse = state.impulse;
-                if ui
-                    .add_enabled(running, egui::Button::new("Apply to selected"))
-                    .clicked()
-                {
-                    if let Some(id) = state.selected {
-                        state.playback.apply_impulse(id, impulse);
-                    }
-                }
-                if ui
-                    .add_enabled(running, egui::Button::new("Apply to all"))
-                    .clicked()
-                {
-                    state.playback.apply_impulse_all(impulse);
-                }
-            });
+            timeline_panel::show(ui, scene, state);
         });
 
     egui::SidePanel::left("hierarchy")
@@ -240,8 +226,8 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
                     if ui.button("+ Ground").clicked() {
                         let id = scene.add(
                             "Ground",
-                            Shape::Rectangle { width: 1600.0, height: 40.0 },
-                            [state.camera.offset[0], state.camera.offset[1] + 240.0],
+                            Shape::Rectangle { width: 1600.0, height: 200.0 },
+                            [state.camera.offset[0], state.camera.offset[1] + 320.0],
                         );
                         if let Some(obj) = scene.get_mut(id) {
                             obj.physics.body_type = BodyType::Static;
@@ -277,14 +263,15 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
         });
 
     egui::SidePanel::right("inspector")
-        .default_width(280.0)
+        .default_width(340.0)
         .show(ctx, |ui| {
             ui.heading("Inspector");
             ui.separator();
             match state.selected {
                 Some(id) if scene.get(id).is_some() => {
-                    if let Some(obj) = scene.get_mut(id) {
-                        ui.add_enabled_ui(editing, |ui| inspector_ui(ui, obj));
+                    let playhead = state.timeline_view.playhead;
+                    if let Some((obj, timeline)) = scene.object_with_timeline(id) {
+                        ui.add_enabled_ui(editing, |ui| inspector_ui(ui, obj, timeline, playhead));
                     }
                 }
                 _ => {
@@ -310,7 +297,31 @@ fn scene_ui(ui: &mut egui::Ui, scene: &mut Scene) {
     });
 }
 
-fn inspector_ui(ui: &mut egui::Ui, obj: &mut Object) {
+fn key_button(
+    ui: &mut egui::Ui,
+    obj: &Object,
+    timeline: &mut Timeline,
+    property: Property,
+    playhead: f32,
+) {
+    let snapped = timeline.snap(playhead);
+    let existing = timeline
+        .track(obj.id, property)
+        .and_then(|track| track.curve.key_at(snapped));
+    let label = if existing.is_some() { "Unkey" } else { "Key" };
+    if ui.small_button(label).clicked() {
+        match existing {
+            Some(index) => {
+                timeline.remove_key(obj.id, property, index);
+            }
+            None => {
+                timeline.set_key(obj.id, property, snapped, property.read(obj), Easing::Linear);
+            }
+        }
+    }
+}
+
+fn inspector_ui(ui: &mut egui::Ui, obj: &mut Object, timeline: &mut Timeline, playhead: f32) {
     ui.text_edit_singleline(&mut obj.name);
     ui.checkbox(&mut obj.visible, "Visible");
 
@@ -319,16 +330,21 @@ fn inspector_ui(ui: &mut egui::Ui, obj: &mut Object) {
     ui.horizontal(|ui| {
         ui.label("Position");
         ui.add(egui::DragValue::new(&mut obj.transform.position[0]).speed(1.0));
+        key_button(ui, obj, timeline, Property::PositionX, playhead);
         ui.add(egui::DragValue::new(&mut obj.transform.position[1]).speed(1.0));
+        key_button(ui, obj, timeline, Property::PositionY, playhead);
     });
     ui.horizontal(|ui| {
         ui.label("Rotation");
         ui.add(egui::DragValue::new(&mut obj.transform.rotation).speed(0.5).suffix("°"));
+        key_button(ui, obj, timeline, Property::Rotation, playhead);
     });
     ui.horizontal(|ui| {
         ui.label("Scale");
         ui.add(egui::DragValue::new(&mut obj.transform.scale[0]).speed(0.01));
+        key_button(ui, obj, timeline, Property::ScaleX, playhead);
         ui.add(egui::DragValue::new(&mut obj.transform.scale[1]).speed(0.01));
+        key_button(ui, obj, timeline, Property::ScaleY, playhead);
     });
 
     ui.separator();
@@ -395,6 +411,12 @@ fn inspector_ui(ui: &mut egui::Ui, obj: &mut Object) {
 
     ui.separator();
     ui.horizontal(|ui| {
+        ui.label("Opacity");
+        ui.add(egui::DragValue::new(&mut obj.color[3]).speed(0.01));
+        obj.color[3] = obj.color[3].clamp(0.0, 1.0);
+        key_button(ui, obj, timeline, Property::Opacity, playhead);
+    });
+    ui.horizontal(|ui| {
         ui.label("Color");
         ui.color_edit_button_rgba_unmultiplied(&mut obj.color);
     });
@@ -450,6 +472,12 @@ pub fn handle_shortcuts(scene: &mut Scene, state: &mut EditorState) {
     }
     if is_key_pressed(KeyCode::R) {
         state.tool = Tool::Scale;
+    }
+    if is_key_pressed(KeyCode::Left) {
+        state.step_frames(scene, -1);
+    }
+    if is_key_pressed(KeyCode::Right) {
+        state.step_frames(scene, 1);
     }
     if is_key_pressed(KeyCode::Delete) || is_key_pressed(KeyCode::Backspace) {
         if let Some(id) = state.selected.take() {

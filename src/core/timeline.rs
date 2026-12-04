@@ -43,6 +43,24 @@ impl Property {
         }
     }
 
+    pub fn affects_physics(self) -> bool {
+        matches!(
+            self,
+            Property::PositionX
+                | Property::PositionY
+                | Property::Rotation
+                | Property::ScaleX
+                | Property::ScaleY
+        )
+    }
+
+    pub fn drives_body(self) -> bool {
+        matches!(
+            self,
+            Property::PositionX | Property::PositionY | Property::Rotation
+        )
+    }
+
     pub fn read(self, object: &Object) -> f32 {
         match self {
             Property::PositionX => object.transform.position[0],
@@ -72,6 +90,13 @@ impl Property {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ControlSource {
+    #[default]
+    Keyframes,
+    Physics,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Track {
     pub object: ObjectId,
@@ -79,6 +104,14 @@ pub struct Track {
     pub curve: Curve,
     pub visible: bool,
     pub locked: bool,
+    pub source: ControlSource,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ImpulseEvent {
+    pub time: f32,
+    pub target: Option<ObjectId>,
+    pub impulse: [f32; 2],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -86,6 +119,7 @@ pub struct Timeline {
     pub fps: u32,
     pub duration: f32,
     pub tracks: Vec<Track>,
+    pub impulses: Vec<ImpulseEvent>,
 }
 
 impl Default for Timeline {
@@ -94,6 +128,7 @@ impl Default for Timeline {
             fps: 30,
             duration: 5.0,
             tracks: Vec::new(),
+            impulses: Vec::new(),
         }
     }
 }
@@ -155,6 +190,7 @@ impl Timeline {
                     curve: Curve::default(),
                     visible: true,
                     locked: false,
+                    source: ControlSource::Keyframes,
                 });
                 self.tracks.len() - 1
             }
@@ -169,6 +205,7 @@ impl Timeline {
 
     pub fn remove_object(&mut self, object: ObjectId) {
         self.tracks.retain(|t| t.object != object);
+        self.impulses.retain(|e| e.target != Some(object));
     }
 
     pub fn copy_object_tracks(&mut self, from: ObjectId, to: ObjectId) {
@@ -183,6 +220,16 @@ impl Timeline {
             })
             .collect();
         self.tracks.extend(copies);
+    }
+
+    pub fn drives_transform(&self, object: ObjectId) -> bool {
+        self.tracks.iter().any(|t| {
+            t.object == object
+                && t.visible
+                && t.source == ControlSource::Keyframes
+                && t.property.drives_body()
+                && !t.curve.is_empty()
+        })
     }
 
     pub fn set_key(
@@ -228,8 +275,65 @@ impl Timeline {
         }
     }
 
+    pub fn set_easing(
+        &mut self,
+        object: ObjectId,
+        property: Property,
+        index: usize,
+        easing: Easing,
+    ) -> bool {
+        match self.track_mut(object, property) {
+            Some(track) if !track.locked => track.curve.set_easing(index, easing),
+            _ => false,
+        }
+    }
+
+    pub fn add_impulse(&mut self, time: f32, target: Option<ObjectId>, impulse: [f32; 2]) -> bool {
+        if !time.is_finite() || !impulse[0].is_finite() || !impulse[1].is_finite() {
+            return false;
+        }
+        let time = self.snap(time.max(0.0));
+        let index = self.impulses.partition_point(|e| e.time <= time);
+        self.impulses.insert(
+            index,
+            ImpulseEvent {
+                time,
+                target,
+                impulse,
+            },
+        );
+        true
+    }
+
+    pub fn remove_impulse(&mut self, index: usize) -> bool {
+        if index < self.impulses.len() {
+            self.impulses.remove(index);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn impulses_in(&self, from: f32, to: f32) -> impl Iterator<Item = &ImpulseEvent> + '_ {
+        self.impulses
+            .iter()
+            .filter(move |e| e.time >= from && e.time < to)
+    }
+
     pub fn apply(&self, objects: &mut [Object], time: f32) {
-        for track in self.tracks.iter().filter(|t| t.visible) {
+        self.apply_where(objects, time, |_| true);
+    }
+
+    pub fn apply_visual(&self, objects: &mut [Object], time: f32) {
+        self.apply_where(objects, time, |property| !property.affects_physics());
+    }
+
+    fn apply_where(&self, objects: &mut [Object], time: f32, include: impl Fn(Property) -> bool) {
+        for track in self
+            .tracks
+            .iter()
+            .filter(|t| t.visible && include(t.property))
+        {
             let Some(value) = track.curve.evaluate(time) else {
                 continue;
             };
@@ -332,9 +436,26 @@ mod tests {
         );
         assert!(!scene.timeline.remove_key(id, Property::PositionX, 0));
         assert_eq!(scene.timeline.move_key(id, Property::PositionX, 0, 1.0), None);
+        assert!(!scene
+            .timeline
+            .set_easing(id, Property::PositionX, 0, Easing::Bounce));
         let track = scene.timeline.track(id, Property::PositionX).unwrap();
         assert_eq!(track.curve.len(), 1);
         assert_eq!(track.curve.keys()[0].time, 0.0);
+        assert_eq!(track.curve.keys()[0].easing, Easing::Linear);
+    }
+
+    #[test]
+    fn set_easing_changes_unlocked_key() {
+        let (mut scene, id) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(id, Property::PositionX, 0.0, 1.0, Easing::Linear);
+        assert!(scene
+            .timeline
+            .set_easing(id, Property::PositionX, 0, Easing::Bounce));
+        let track = scene.timeline.track(id, Property::PositionX).unwrap();
+        assert_eq!(track.curve.keys()[0].easing, Easing::Bounce);
     }
 
     #[test]
@@ -399,5 +520,94 @@ mod tests {
             None
         );
         assert!(scene.timeline.tracks.is_empty());
+    }
+
+    #[test]
+    fn visual_apply_skips_physics_properties() {
+        let (mut scene, id) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(id, Property::PositionX, 0.0, 100.0, Easing::Linear);
+        scene
+            .timeline
+            .set_key(id, Property::Opacity, 0.0, 0.25, Easing::Linear);
+        scene.apply_timeline_visual(0.0);
+        let object = scene.get(id).unwrap();
+        assert_eq!(object.transform.position[0], 0.0);
+        assert_eq!(object.color[3], 0.25);
+    }
+
+    #[test]
+    fn physics_properties_are_classified() {
+        assert!(Property::PositionX.affects_physics());
+        assert!(Property::Rotation.affects_physics());
+        assert!(Property::ScaleY.affects_physics());
+        assert!(!Property::Opacity.affects_physics());
+        assert!(!Property::ColorR.affects_physics());
+        assert!(Property::PositionY.drives_body());
+        assert!(!Property::ScaleX.drives_body());
+    }
+
+    #[test]
+    fn impulses_fire_in_half_open_windows() {
+        let mut timeline = Timeline::default();
+        timeline.add_impulse(0.0, None, [1.0, 0.0]);
+        timeline.add_impulse(1.0, None, [2.0, 0.0]);
+        let first: Vec<f32> = timeline
+            .impulses_in(0.0, 1.0)
+            .map(|e| e.impulse[0])
+            .collect();
+        let second: Vec<f32> = timeline
+            .impulses_in(1.0, 2.0)
+            .map(|e| e.impulse[0])
+            .collect();
+        assert_eq!(first, vec![1.0]);
+        assert_eq!(second, vec![2.0]);
+    }
+
+    #[test]
+    fn impulses_stay_sorted_and_snapped() {
+        let mut timeline = Timeline::default();
+        timeline.add_impulse(2.0, None, [0.0, 0.0]);
+        timeline.add_impulse(0.52, None, [0.0, 0.0]);
+        assert!(close(timeline.impulses[0].time, 16.0 / 30.0));
+        assert!(close(timeline.impulses[1].time, 2.0));
+        assert!(!timeline.add_impulse(f32::NAN, None, [0.0, 0.0]));
+        assert!(timeline.remove_impulse(0));
+        assert!(!timeline.remove_impulse(5));
+    }
+
+    #[test]
+    fn removing_object_removes_its_impulses() {
+        let (mut scene, id) = scene_with_cube();
+        scene.timeline.add_impulse(0.0, Some(id), [1.0, 0.0]);
+        scene.timeline.add_impulse(0.0, None, [1.0, 0.0]);
+        scene.remove(id);
+        assert_eq!(scene.timeline.impulses.len(), 1);
+        assert_eq!(scene.timeline.impulses[0].target, None);
+    }
+
+    #[test]
+    fn only_visible_keyframed_body_tracks_drive_the_transform() {
+        let (mut scene, id) = scene_with_cube();
+        assert!(!scene.timeline.drives_transform(id));
+
+        scene
+            .timeline
+            .set_key(id, Property::Opacity, 0.0, 1.0, Easing::Linear);
+        assert!(!scene.timeline.drives_transform(id));
+
+        scene
+            .timeline
+            .set_key(id, Property::PositionX, 0.0, 1.0, Easing::Linear);
+        assert!(scene.timeline.drives_transform(id));
+
+        scene.timeline.track_mut(id, Property::PositionX).unwrap().source = ControlSource::Physics;
+        assert!(!scene.timeline.drives_transform(id));
+
+        let track = scene.timeline.track_mut(id, Property::PositionX).unwrap();
+        track.source = ControlSource::Keyframes;
+        track.visible = false;
+        assert!(!scene.timeline.drives_transform(id));
     }
 }

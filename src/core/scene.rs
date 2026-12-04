@@ -32,6 +32,10 @@ impl Scene {
     pub fn add(&mut self, name: &str, shape: Shape, position: [f32; 2]) -> ObjectId {
         let id = self.next_id;
         self.next_id += 1;
+        let mut physics = PhysicsProps::default();
+        if matches!(shape, Shape::Circle { .. }) {
+            physics.angular_damping = 1.5;
+        }
         self.objects.push(Object {
             id,
             name: name.to_owned(),
@@ -42,7 +46,7 @@ impl Scene {
             shape,
             color: [0.9, 0.9, 0.9, 1.0],
             visible: true,
-            physics: PhysicsProps::default(),
+            physics,
         });
         id
     }
@@ -60,6 +64,11 @@ impl Scene {
         self.objects.iter_mut().find(|o| o.id == id)
     }
 
+    pub fn object_with_timeline(&mut self, id: ObjectId) -> Option<(&mut Object, &mut Timeline)> {
+        let object = self.objects.iter_mut().find(|o| o.id == id)?;
+        Some((object, &mut self.timeline))
+    }
+
     pub fn duplicate(&mut self, id: ObjectId) -> Option<ObjectId> {
         let mut copy = self.get(id)?.clone();
         copy.id = self.next_id;
@@ -75,5 +84,9 @@ impl Scene {
 
     pub fn apply_timeline(&mut self, time: f32) {
         self.timeline.apply(&mut self.objects, time);
+    }
+
+    pub fn apply_timeline_visual(&mut self, time: f32) {
+        self.timeline.apply_visual(&mut self.objects, time);
     }
 }

@@ -30,10 +30,11 @@ impl Playback {
         self.steps as f32 * FIXED_DT
     }
 
-    pub fn play(&mut self, scene: &Scene) {
+    pub fn play(&mut self, scene: &mut Scene) {
         match self.mode {
             PlayMode::Stopped => {
                 self.snapshot = Some(scene.clone());
+                scene.apply_timeline(0.0);
                 self.world = Some(PhysicsWorld::new(scene));
                 self.accumulator = 0.0;
                 self.steps = 0;
@@ -106,10 +107,20 @@ impl Playback {
     }
 
     fn advance(&mut self, scene: &mut Scene) {
-        if let Some(world) = self.world.as_mut() {
-            world.step();
-            world.write_back(scene);
-            self.steps += 1;
+        let Some(world) = self.world.as_mut() else {
+            return;
+        };
+        let from = self.steps as f32 * FIXED_DT;
+        let to = (self.steps + 1) as f32 * FIXED_DT;
+
+        for event in scene.timeline.impulses_in(from, to) {
+            world.apply_impulse(event.target, event.impulse);
         }
+        world.drive(&scene.timeline, to);
+        world.step();
+        world.write_back(scene);
+
+        self.steps += 1;
+        scene.apply_timeline_visual(to);
     }
 }

@@ -18,6 +18,10 @@ impl History {
         }
     }
 
+    pub fn rebase(&mut self, scene: &Scene) {
+        self.committed = scene.clone();
+    }
+
     pub fn update(&mut self, scene: &Scene, busy: bool) {
         if busy || *scene == self.committed {
             return;

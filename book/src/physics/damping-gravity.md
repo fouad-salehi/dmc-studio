@@ -55,3 +55,7 @@ Default `0`. A spinning object slowly calms down. If cubes keep spinning too lon
 
 - [Body Types](body-types.md)
 - [Coordinates and Units](../concepts/coordinates-units.md)
+
+## Debugs
+
+- **12/4/2026 - A ball keeps rolling forever on a flat surface:** the physics engine has no rolling resistance, so friction alone never slows a ball that rolls without sliding. Give the ball some `Angular Damping`.
