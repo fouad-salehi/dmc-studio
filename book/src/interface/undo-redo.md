@@ -20,7 +20,10 @@ What counts as one step:
 - A complete drag with a tool is one step, however long the drag was.
 - Creating, duplicating and deleting objects are steps.
 - Each change in the Inspector is a step. Typing in a text field makes one step per keystroke.
+- Creating, moving and deleting keyframes, changing an easing, and adding or removing tracks and timed impulses are steps.
 - Making a new change after an Undo clears the Redo history.
+
+Moving the playhead is not a step. It changes how the scene looks, but it does not change the animation itself.
 
 History keeps the last 100 steps.
 

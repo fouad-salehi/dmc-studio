@@ -30,9 +30,9 @@
 
 # Animation
 
-- [Timeline and Keyframes]()
-- [Easing]()
-- [Combining Physics and Keyframes]()
+- [Timeline and Keyframes](animation/timeline-keyframes.md)
+- [Easing](animation/easing.md)
+- [Combining Physics and Keyframes](animation/physics-and-keyframes.md)
 
 # Cinematic Effects
 

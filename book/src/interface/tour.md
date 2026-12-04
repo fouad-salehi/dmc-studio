@@ -37,27 +37,30 @@ Shows the properties of the selected object and lets you edit them:
 - **Transform:** position, rotation and scale
 - **Shape:** rectangle size or circle radius
 - **Physics:** body type, mass, friction and more
-- Color
+- Opacity and color
+
+Next to Position, Rotation, Scale and Opacity there is a `Key` button. It stores the current value as a keyframe at the playhead. See [Timeline and Keyframes](../animation/timeline-keyframes.md).
 
 When nothing is selected, the Inspector shows the **scene gravity** instead.
 
 ## Timeline (Bottom)
 
-For now it controls the simulation:
+The home of playback and animation:
 
 - `Play` and `Pause`: start or temporarily stop.
 - `Stop`: end the simulation and return to the state before `Play`.
 - `Step`: advance by exactly one small step (one sixtieth of a second).
-- Elapsed time since the simulation started.
-- **Impulse:** push the selected object or every object (only while the simulation is running).
-
-Tracks and keyframes will be added to this panel later.
+- Frame buttons, the frame counter, FPS, Duration and Zoom.
+- The `+ Track` menu for adding tracks to the selected object.
+- **Impulse:** push the selected object or every object during a simulation, or place timed impulses on the timeline.
+- The ruler with the playhead, one row for each track and an `Impulses` lane.
 
 ## While the Simulation Runs
 
-During `Play` or `Pause`, scene editing is locked: the tools, the Hierarchy buttons, the Inspector and Undo are disabled. Changing things by hand in the middle of a simulation would mix with the physics result. Selecting objects in the Hierarchy still works, so you can watch their live values and choose the target of an impulse. Press `Stop` to edit again.
+During `Play` or `Pause`, scene editing is locked: the tools, the Hierarchy buttons, the Inspector, keyframe editing and Undo are disabled. Changing things by hand in the middle of a simulation would mix with the physics result. Selecting objects in the Hierarchy still works, so you can watch their live values and choose the target of an impulse. Press `Stop` to edit again.
 
 ## See Also
 
 - [Transform Tools](tools.md)
 - [Scenes and Objects](../concepts/scene-objects.md)
+- [Timeline and Keyframes](../animation/timeline-keyframes.md)

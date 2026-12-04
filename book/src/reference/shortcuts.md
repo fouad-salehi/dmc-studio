@@ -21,6 +21,13 @@ Keyboard shortcuts are disabled while you type in a text field.
 | `Delete` or `Backspace` | Delete the selected object |
 | `F` | Move the camera to the selected object |
 
+## Timeline
+
+| Key | Action |
+|---|---|
+| `Left` | Step the playhead one frame back |
+| `Right` | Step the playhead one frame forward |
+
 ## Playback
 
 | Key | Action |
@@ -34,8 +41,11 @@ Keyboard shortcuts are disabled while you type in a text field.
 | Mouse wheel | Zoom at the cursor |
 | Right or middle button drag | Pan the camera |
 | Left click | Select or drag, depending on the tool |
+| Double-click in a track row | Add a keyframe |
+| Right-click on a keyframe | Open the easing and delete menu |
 
 ## See Also
 
 - [Transform Tools](../interface/tools.md)
 - [Undo and Redo](../interface/undo-redo.md)
+- [Timeline and Keyframes](../animation/timeline-keyframes.md)

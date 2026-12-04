@@ -20,14 +20,15 @@ Impulses are how you trigger action in a scene: an explosion, a strike, a launch
 
 ## In DMC Studio
 
-The `Timeline` panel has an **Impulse** row with two numbers, X and Y, and two buttons:
+The `Timeline` panel has an **Impulse** row with two numbers, X and Y, and these buttons:
 
-- `Apply to selected`: pushes only the selected object.
-- `Apply to all`: pushes every dynamic object.
+- `Apply to selected`: pushes only the selected object, right now.
+- `Apply to all`: pushes every dynamic object, right now.
+- `Add at playhead (selected)` and `Add at playhead (all)`: place the push on the timeline so it fires automatically. See [Timed Impulses](../animation/physics-and-keyframes.md).
 
 Details:
 
-- The buttons are enabled only while the simulation is running (`Play` or `Pause`).
+- The `Apply` buttons are enabled only while the simulation is running (`Play` or `Pause`).
 - Static and kinematic bodies are not affected.
 - Impulse values are in kilogram-pixels per second, so for mass `1` the number equals the speed gained in pixels per second.
 - The push is applied through the object's center, so it moves the object without making it spin.
@@ -52,3 +53,4 @@ Force is not available yet. It is planned together with force vectors in the deb
 
 - [Mass, Friction and Restitution](mass-friction-restitution.md)
 - [Coordinates and Units](../concepts/coordinates-units.md)
+- [Combining Physics and Keyframes](../animation/physics-and-keyframes.md)
