@@ -8,6 +8,7 @@ use crate::core::scene::Scene;
 pub struct ViewCamera {
     pub offset: [f32; 2],
     pub zoom: f32,
+    pub rotation: f32,
 }
 
 impl Default for ViewCamera {
@@ -15,22 +16,28 @@ impl Default for ViewCamera {
         Self {
             offset: [0.0, 0.0],
             zoom: 1.0,
+            rotation: 0.0,
         }
     }
 }
 
 impl ViewCamera {
     pub fn world_to_screen(&self, w: [f32; 2], center: [f32; 2]) -> [f32; 2] {
-        [
-            center[0] + (w[0] - self.offset[0]) * self.zoom,
-            center[1] + (w[1] - self.offset[1]) * self.zoom,
-        ]
+        let (s, c) = self.rotation.to_radians().sin_cos();
+        let dx = w[0] - self.offset[0];
+        let dy = w[1] - self.offset[1];
+        let rx = dx * c + dy * s;
+        let ry = -dx * s + dy * c;
+        [center[0] + rx * self.zoom, center[1] + ry * self.zoom]
     }
 
     pub fn screen_to_world(&self, s: [f32; 2], center: [f32; 2]) -> [f32; 2] {
+        let (sn, c) = self.rotation.to_radians().sin_cos();
+        let rx = (s[0] - center[0]) / self.zoom;
+        let ry = (s[1] - center[1]) / self.zoom;
         [
-            (s[0] - center[0]) / self.zoom + self.offset[0],
-            (s[1] - center[1]) / self.zoom + self.offset[1],
+            self.offset[0] + rx * c - ry * sn,
+            self.offset[1] + rx * sn + ry * c,
         ]
     }
 }
@@ -71,8 +78,11 @@ pub fn draw_scene(
     selected: Option<ObjectId>,
     center: [f32; 2],
     size: [f32; 2],
+    show_grid: bool,
 ) {
-    draw_grid(camera, center, size);
+    if show_grid {
+        draw_grid(camera, center, size);
+    }
 
     let outline = Color::new(0.2, 0.6, 1.0, 1.0);
 
@@ -108,6 +118,32 @@ pub fn draw_scene(
             }
         }
     }
+}
+
+pub fn draw_letterbox(center: [f32; 2], size: [f32; 2], frame: [f32; 2]) {
+    let left = center[0] - size[0] * 0.5;
+    let top = center[1] - size[1] * 0.5;
+    let frame_left = center[0] - frame[0] * 0.5;
+    let frame_top = center[1] - frame[1] * 0.5;
+    let frame_right = frame_left + frame[0];
+    let frame_bottom = frame_top + frame[1];
+
+    draw_rectangle(left, top, size[0], (frame_top - top).max(0.0), BLACK);
+    draw_rectangle(
+        left,
+        frame_bottom,
+        size[0],
+        (top + size[1] - frame_bottom).max(0.0),
+        BLACK,
+    );
+    draw_rectangle(left, frame_top, (frame_left - left).max(0.0), frame[1], BLACK);
+    draw_rectangle(
+        frame_right,
+        frame_top,
+        (left + size[0] - frame_right).max(0.0),
+        frame[1],
+        BLACK,
+    );
 }
 
 #[derive(Clone, Copy, Debug, Default)]

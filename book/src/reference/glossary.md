@@ -12,6 +12,12 @@ How fast an object rotates, in degrees per second.
 **Body type**
 Static, Dynamic or Kinematic. Decides how an object takes part in physics. See [Body Types](../physics/body-types.md).
 
+**Camera**
+The scene's viewpoint. It has position, zoom, rotation, shake and an optional follow target. See [Camera](../effects/camera.md).
+
+**Camera Preview**
+A Toolbar option that shows the scene through the scene camera instead of the editing view.
+
 **Collider**
 The shape the physics engine uses to detect collisions. In DMC Studio it matches the visible shape and its final size.
 
@@ -30,6 +36,9 @@ A body fully controlled by physics.
 **Easing**
 A curve that decides how a value travels between two keyframes. See [Easing](../animation/easing.md).
 
+**Follow**
+A camera setting that makes the camera track an object. The camera's position then becomes an offset from that object.
+
 **Force**
 A push that lasts for a duration. Not available yet.
 
@@ -37,7 +46,7 @@ A push that lasts for a duration. Not available yet.
 Frames per second of the timeline. It sets how finely time is divided.
 
 **Frame**
-One step of the timeline. Keyframes always sit on whole frames.
+One step of the timeline. Keyframes always sit on whole frames. The camera frame is the 1280 by 720 rectangle the camera sees.
 
 **Friction**
 Resistance to sliding between two surfaces.
@@ -57,6 +66,9 @@ A value a property should have at a specific moment. See [Timeline and Keyframes
 **Kinematic body**
 A body that moves at a set velocity and ignores gravity and collisions.
 
+**Letterbox**
+The black bars shown around the camera frame in Camera Preview when the window shape does not match 16:9.
+
 **Object**
 Anything placed in a scene.
 
@@ -75,6 +87,9 @@ The container for all objects and global settings such as gravity.
 **Screen space**
 Coordinates measured in window pixels. Changes with pan and zoom.
 
+**Shake**
+A small, repeating camera movement used to sell impacts. Its strength is keyframed through the Shake Amount.
+
 **Snapshot**
 A saved copy of the scene taken at `Play` and restored at `Stop`.
 
@@ -85,7 +100,7 @@ A body that never moves, unless its Position or Rotation is animated.
 The panel and data that hold tracks, keyframes and timed impulses.
 
 **Track**
-A row of keyframes for one property of one object.
+A row of keyframes for one property of one object, or of the camera.
 
 **Transform**
 An object's position, rotation and scale.

@@ -2,6 +2,7 @@ use egui_macroquad::egui;
 
 use super::EditorState;
 use crate::animation::{Easing, Keyframe};
+use crate::core::camera::CAMERA_ID;
 use crate::core::object::ObjectId;
 use crate::core::scene::Scene;
 use crate::core::timeline::{ControlSource, Property};
@@ -81,7 +82,7 @@ impl EditorState {
             .timeline
             .track(object, property)
             .and_then(|track| track.curve.evaluate(snapped));
-        let value = current.or_else(|| scene.get(object).map(|o| property.read(o)));
+        let value = current.or_else(|| scene.read_property(object, property));
         if let Some(value) = value {
             if let Some(index) = scene
                 .timeline
@@ -186,7 +187,12 @@ fn transport_row(ui: &mut egui::Ui, scene: &mut Scene, state: &mut EditorState, 
         let selected = state.selected;
         ui.add_enabled_ui(editing && selected.is_some(), |ui| {
             ui.menu_button("+ Track", |ui| {
-                for property in Property::ALL {
+                let properties: &[Property] = if selected == Some(CAMERA_ID) {
+                    &Property::CAMERA
+                } else {
+                    &Property::ALL
+                };
+                for property in properties.iter().copied() {
                     if ui.button(property.label()).clicked() {
                         if let Some(id) = selected {
                             let playhead = state.timeline_view.playhead;
@@ -225,7 +231,7 @@ fn impulse_row(ui: &mut egui::Ui, scene: &mut Scene, state: &mut EditorState, ed
         ui.separator();
 
         let playhead = state.timeline_view.playhead;
-        let selected = state.selected;
+        let selected = state.selected.filter(|id| *id != CAMERA_ID);
         ui.add_enabled_ui(editing, |ui| {
             if ui
                 .add_enabled(selected.is_some(), egui::Button::new("Add at playhead (selected)"))
@@ -252,10 +258,14 @@ fn tracks_area(
         .tracks
         .iter()
         .map(|track| {
-            let object_name = scene
-                .get(track.object)
-                .map(|o| o.name.as_str())
-                .unwrap_or("?");
+            let object_name = if track.object == CAMERA_ID {
+                "Camera"
+            } else {
+                scene
+                    .get(track.object)
+                    .map(|o| o.name.as_str())
+                    .unwrap_or("?")
+            };
             RowData {
                 object: track.object,
                 property: track.property,

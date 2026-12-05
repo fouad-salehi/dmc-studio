@@ -9,9 +9,11 @@ use egui_macroquad::egui;
 use macroquad::prelude::*;
 
 use crate::core::body::BodyType;
+use crate::core::camera::{FRAME_HEIGHT, FRAME_WIDTH};
 use crate::core::object::Shape;
 use crate::core::scene::Scene;
 use crate::editor::EditorState;
+use crate::renderer::ViewCamera;
 
 fn window_conf() -> Conf {
     Conf {
@@ -25,7 +27,11 @@ fn window_conf() -> Conf {
 fn demo_scene() -> Scene {
     let mut scene = Scene::new();
 
-    let ground = scene.add("Ground", Shape::Rectangle { width: 1600.0, height: 40.0 }, [0.0, 300.0]);
+    let ground = scene.add(
+        "Ground",
+        Shape::Rectangle { width: 1600.0, height: 200.0 },
+        [0.0, 380.0],
+    );
     if let Some(obj) = scene.get_mut(ground) {
         obj.physics.body_type = BodyType::Static;
         obj.color = [0.35, 0.35, 0.35, 1.0];
@@ -66,15 +72,29 @@ async fn main() {
 
         let center = [viewport.center().x, viewport.center().y];
         let size = [viewport.width(), viewport.height()];
-        renderer::draw_scene(&scene, &state.camera, state.selected, center, size);
-        renderer::draw_physics_debug(
-            &scene,
-            &state.camera,
-            &state.debug,
-            &state.playback.contact_points(),
-            center,
-        );
-        editor::draw_gizmo(&scene, &state, center);
+
+        if state.preview_camera {
+            let view = editor::camera_view(&scene, &state);
+            let fit = (size[0] / FRAME_WIDTH).min(size[1] / FRAME_HEIGHT).max(0.01);
+            let preview = ViewCamera {
+                offset: view.center,
+                zoom: view.zoom * fit,
+                rotation: view.rotation,
+            };
+            renderer::draw_scene(&scene, &preview, None, center, size, false);
+            renderer::draw_letterbox(center, size, [FRAME_WIDTH * fit, FRAME_HEIGHT * fit]);
+        } else {
+            renderer::draw_scene(&scene, &state.camera, state.selected, center, size, true);
+            renderer::draw_physics_debug(
+                &scene,
+                &state.camera,
+                &state.debug,
+                &state.playback.contact_points(),
+                center,
+            );
+            editor::draw_camera_frame(&scene, &state, center);
+            editor::draw_gizmo(&scene, &state, center);
+        }
 
         state.commit(&scene);
 

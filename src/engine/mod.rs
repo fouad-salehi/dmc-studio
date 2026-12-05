@@ -19,6 +19,15 @@ pub struct Playback {
     world: Option<PhysicsWorld>,
     accumulator: f32,
     steps: u64,
+    follow_point: Option<[f32; 2]>,
+}
+
+fn follow_target(scene: &Scene) -> Option<[f32; 2]> {
+    scene
+        .camera
+        .follow
+        .and_then(|id| scene.get(id))
+        .map(|o| o.transform.position)
 }
 
 impl Playback {
@@ -30,12 +39,17 @@ impl Playback {
         self.steps as f32 * FIXED_DT
     }
 
+    pub fn follow_point(&self) -> Option<[f32; 2]> {
+        self.follow_point
+    }
+
     pub fn play(&mut self, scene: &mut Scene) {
         match self.mode {
             PlayMode::Stopped => {
                 self.snapshot = Some(scene.clone());
                 scene.apply_timeline(0.0);
                 self.world = Some(PhysicsWorld::new(scene));
+                self.follow_point = follow_target(scene);
                 self.accumulator = 0.0;
                 self.steps = 0;
                 self.mode = PlayMode::Playing;
@@ -56,6 +70,7 @@ impl Playback {
             *scene = snapshot;
         }
         self.world = None;
+        self.follow_point = None;
         self.mode = PlayMode::Stopped;
         self.accumulator = 0.0;
         self.steps = 0;
@@ -122,5 +137,23 @@ impl Playback {
 
         self.steps += 1;
         scene.apply_timeline_visual(to);
+        self.update_follow(scene);
+    }
+
+    fn update_follow(&mut self, scene: &Scene) {
+        let target = follow_target(scene);
+        self.follow_point = match (target, self.follow_point) {
+            (Some(t), Some(p)) => {
+                let smoothing = scene.camera.follow_smoothing;
+                let k = if smoothing <= 0.0 {
+                    1.0
+                } else {
+                    1.0 - (-FIXED_DT / smoothing).exp()
+                };
+                Some([p[0] + (t[0] - p[0]) * k, p[1] + (t[1] - p[1]) * k])
+            }
+            (Some(t), None) => Some(t),
+            (None, _) => None,
+        };
     }
 }

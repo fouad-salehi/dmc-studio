@@ -7,11 +7,12 @@ The main screen has five areas. Each has a specific job.
 - **Tools:** `Select`, `Move`, `Rotate`, `Scale`, `Rectangle` and `Circle`. See [Transform Tools](tools.md).
 - **Snap:** when on, movement, rotation and scale stick to round steps. The number next to it is the movement step.
 - **Debug:** three checkboxes, `Shapes`, `Velocity` and `Contacts`, that draw physics information over the scene.
+- **Camera Preview:** shows the scene through the scene camera. See [Camera](../effects/camera.md).
 - **Undo and Redo:** step backward and forward through your edits.
 
 ## Hierarchy (Left)
 
-The list of every object in the scene. Click a name to select that object.
+The list of every object in the scene. Click a name to select that object. The `Camera` entry at the top selects the scene camera.
 
 - `+ Rectangle` and `+ Circle`: add a new object at the center of the view.
 - `+ Ground`: add a wide static ground below the view.
@@ -28,6 +29,7 @@ The main workspace, where you see the scene and work on it.
 - **Pan:** hold the right or middle mouse button and drag.
 - **Select:** left click an object. When objects overlap, the topmost one (the last in the list) is selected. Hidden objects cannot be selected.
 - **Grid:** faint lines every 100 units. The zero axes are brighter.
+- **Camera frame:** the blue rectangle shows what the scene camera sees.
 
 ## Inspector (Right)
 
@@ -41,7 +43,7 @@ Shows the properties of the selected object and lets you edit them:
 
 Next to Position, Rotation, Scale and Opacity there is a `Key` button. It stores the current value as a keyframe at the playhead. See [Timeline and Keyframes](../animation/timeline-keyframes.md).
 
-When nothing is selected, the Inspector shows the **scene gravity** instead.
+When the `Camera` is selected, the Inspector shows the camera settings instead. When nothing is selected, it shows the **scene gravity**.
 
 ## Timeline (Bottom)
 
@@ -51,7 +53,7 @@ The home of playback and animation:
 - `Stop`: end the simulation and return to the state before `Play`.
 - `Step`: advance by exactly one small step (one sixtieth of a second).
 - Frame buttons, the frame counter, FPS, Duration and Zoom.
-- The `+ Track` menu for adding tracks to the selected object.
+- The `+ Track` menu for adding tracks to the selected object or to the camera.
 - **Impulse:** push the selected object or every object during a simulation, or place timed impulses on the timeline.
 - The ruler with the playhead, one row for each track and an `Impulses` lane.
 
@@ -64,3 +66,4 @@ During `Play` or `Pause`, scene editing is locked: the tools, the Hierarchy butt
 - [Transform Tools](tools.md)
 - [Scenes and Objects](../concepts/scene-objects.md)
 - [Timeline and Keyframes](../animation/timeline-keyframes.md)
+- [Camera](../effects/camera.md)

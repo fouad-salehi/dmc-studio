@@ -7,6 +7,7 @@ use macroquad::prelude::*;
 
 use crate::animation::Easing;
 use crate::core::body::BodyType;
+use crate::core::camera::{CameraView, CAMERA_ID, FRAME_HEIGHT, FRAME_WIDTH};
 use crate::core::object::{Object, ObjectId, Shape};
 use crate::core::scene::Scene;
 use crate::core::timeline::{Property, Timeline};
@@ -54,6 +55,7 @@ pub struct EditorState {
     pub debug: DebugView,
     pub impulse: [f32; 2],
     pub timeline_view: TimelineView,
+    pub preview_camera: bool,
     history: History,
     drag: Drag,
     panning: bool,
@@ -69,6 +71,7 @@ impl EditorState {
             camera: ViewCamera {
                 offset: [0.0, 60.0],
                 zoom: 1.0,
+                rotation: 0.0,
             },
             tool: Tool::Select,
             snap: false,
@@ -81,6 +84,7 @@ impl EditorState {
             },
             impulse: [800.0, -200.0],
             timeline_view: TimelineView::default(),
+            preview_camera: false,
             history: History::new(scene),
             drag: Drag::None,
             panning: false,
@@ -115,7 +119,7 @@ impl EditorState {
 
     fn validate_selection(&mut self, scene: &Scene) {
         if let Some(id) = self.selected {
-            if scene.get(id).is_none() {
+            if id != CAMERA_ID && scene.get(id).is_none() {
                 self.selected = None;
             }
         }
@@ -140,6 +144,25 @@ impl EditorState {
         let time = scene.timeline.frame_to_time(target as u32);
         self.scrub_to(scene, time);
     }
+}
+
+pub fn camera_view(scene: &Scene, state: &EditorState) -> CameraView {
+    let playing = state.playback.mode() != PlayMode::Stopped;
+    let time = if playing {
+        state.playback.time()
+    } else {
+        state.timeline_view.playhead
+    };
+    let follow_point = if playing {
+        state.playback.follow_point()
+    } else {
+        scene
+            .camera
+            .follow
+            .and_then(|id| scene.get(id))
+            .map(|o| o.transform.position)
+    };
+    scene.camera.resolve(follow_point, time)
 }
 
 fn mouse_busy() -> bool {
@@ -182,6 +205,8 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
             ui.checkbox(&mut state.debug.shapes, "Shapes");
             ui.checkbox(&mut state.debug.velocities, "Velocity");
             ui.checkbox(&mut state.debug.contacts, "Contacts");
+            ui.separator();
+            ui.checkbox(&mut state.preview_camera, "Camera Preview");
             ui.separator();
             if ui
                 .add_enabled(editing && state.history.can_undo(), egui::Button::new("Undo"))
@@ -238,13 +263,19 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
                 });
             });
             ui.separator();
+            if ui
+                .selectable_label(state.selected == Some(CAMERA_ID), "Camera")
+                .clicked()
+            {
+                state.selected = Some(CAMERA_ID);
+            }
             for obj in &scene.objects {
                 let is_selected = state.selected == Some(obj.id);
                 if ui.selectable_label(is_selected, &obj.name).clicked() {
                     state.selected = Some(obj.id);
                 }
             }
-            if let Some(id) = state.selected {
+            if let Some(id) = state.selected.filter(|id| *id != CAMERA_ID) {
                 ui.separator();
                 ui.add_enabled_ui(editing, |ui| {
                     ui.horizontal(|ui| {
@@ -268,6 +299,10 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
             ui.heading("Inspector");
             ui.separator();
             match state.selected {
+                Some(CAMERA_ID) => {
+                    let playhead = state.timeline_view.playhead;
+                    ui.add_enabled_ui(editing, |ui| camera_inspector_ui(ui, scene, playhead));
+                }
                 Some(id) if scene.get(id).is_some() => {
                     let playhead = state.timeline_view.playhead;
                     if let Some((obj, timeline)) = scene.object_with_timeline(id) {
@@ -294,6 +329,96 @@ fn scene_ui(ui: &mut egui::Ui, scene: &mut Scene) {
         ui.label("Gravity");
         ui.add(egui::DragValue::new(&mut scene.gravity[0]).speed(5.0));
         ui.add(egui::DragValue::new(&mut scene.gravity[1]).speed(5.0));
+    });
+}
+
+fn camera_key_button(
+    ui: &mut egui::Ui,
+    timeline: &mut Timeline,
+    property: Property,
+    value: f32,
+    playhead: f32,
+) {
+    let snapped = timeline.snap(playhead);
+    let existing = timeline
+        .track(CAMERA_ID, property)
+        .and_then(|track| track.curve.key_at(snapped));
+    let label = if existing.is_some() { "Unkey" } else { "Key" };
+    if ui.small_button(label).clicked() {
+        match existing {
+            Some(index) => {
+                timeline.remove_key(CAMERA_ID, property, index);
+            }
+            None => {
+                timeline.set_key(CAMERA_ID, property, snapped, value, Easing::Linear);
+            }
+        }
+    }
+}
+
+fn camera_inspector_ui(ui: &mut egui::Ui, scene: &mut Scene, playhead: f32) {
+    let (camera, timeline, objects) = scene.camera_parts();
+
+    ui.label("Camera");
+    ui.separator();
+
+    ui.horizontal(|ui| {
+        ui.label("Position");
+        ui.add(egui::DragValue::new(&mut camera.position[0]).speed(1.0));
+        camera_key_button(ui, timeline, Property::CameraX, camera.position[0], playhead);
+        ui.add(egui::DragValue::new(&mut camera.position[1]).speed(1.0));
+        camera_key_button(ui, timeline, Property::CameraY, camera.position[1], playhead);
+    });
+
+    ui.horizontal(|ui| {
+        ui.label("Zoom");
+        ui.add(egui::DragValue::new(&mut camera.zoom).speed(0.01));
+        camera.zoom = camera.zoom.clamp(0.05, 20.0);
+        camera_key_button(ui, timeline, Property::CameraZoom, camera.zoom, playhead);
+    });
+
+    ui.horizontal(|ui| {
+        ui.label("Rotation");
+        ui.add(egui::DragValue::new(&mut camera.rotation).speed(0.5).suffix("°"));
+        camera_key_button(ui, timeline, Property::CameraRotation, camera.rotation, playhead);
+    });
+
+    ui.separator();
+    ui.label("Shake");
+    ui.horizontal(|ui| {
+        ui.label("Amount");
+        ui.add(egui::DragValue::new(&mut camera.shake).speed(0.5));
+        camera.shake = camera.shake.max(0.0);
+        camera_key_button(ui, timeline, Property::CameraShake, camera.shake, playhead);
+    });
+    ui.horizontal(|ui| {
+        ui.label("Frequency");
+        ui.add(egui::DragValue::new(&mut camera.shake_frequency).speed(0.1).suffix(" Hz"));
+        camera.shake_frequency = camera.shake_frequency.clamp(0.1, 60.0);
+    });
+
+    ui.separator();
+    ui.label("Follow");
+    let follow_label = match camera.follow {
+        Some(id) => objects
+            .iter()
+            .find(|o| o.id == id)
+            .map(|o| o.name.clone())
+            .unwrap_or_else(|| "?".to_string()),
+        None => "None".to_string(),
+    };
+    egui::ComboBox::from_label("Target")
+        .selected_text(follow_label)
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut camera.follow, None, "None");
+            for obj in objects {
+                ui.selectable_value(&mut camera.follow, Some(obj.id), obj.name.clone());
+            }
+        });
+    ui.horizontal(|ui| {
+        ui.label("Smoothing");
+        ui.add(egui::DragValue::new(&mut camera.follow_smoothing).speed(0.01).suffix("s"));
+        camera.follow_smoothing = camera.follow_smoothing.max(0.0);
     });
 }
 
@@ -480,12 +605,17 @@ pub fn handle_shortcuts(scene: &mut Scene, state: &mut EditorState) {
         state.step_frames(scene, 1);
     }
     if is_key_pressed(KeyCode::Delete) || is_key_pressed(KeyCode::Backspace) {
-        if let Some(id) = state.selected.take() {
-            scene.remove(id);
+        if state.selected != Some(CAMERA_ID) {
+            if let Some(id) = state.selected.take() {
+                scene.remove(id);
+            }
         }
     }
     if is_key_pressed(KeyCode::F) {
-        if let Some(obj) = state.selected.and_then(|id| scene.get(id)) {
+        if state.selected == Some(CAMERA_ID) {
+            let center = camera_view(scene, state).center;
+            state.camera.offset = center;
+        } else if let Some(obj) = state.selected.and_then(|id| scene.get(id)) {
             state.camera.offset = obj.transform.position;
         }
     }
@@ -496,6 +626,12 @@ pub fn handle_viewport_input(viewport: &egui::Rect, scene: &mut Scene, state: &m
     let mouse = [mx, my];
     let last = state.last_mouse;
     state.last_mouse = mouse;
+
+    if state.preview_camera {
+        state.drag = Drag::None;
+        state.panning = false;
+        return;
+    }
 
     let center = [viewport.center().x, viewport.center().y];
     let inside = viewport.contains(egui::pos2(mx, my)) && !state.pointer_over_ui;
@@ -637,5 +773,40 @@ pub fn draw_gizmo(scene: &Scene, state: &EditorState, center: [f32; 2]) {
     }
     if let Some(obj) = state.selected.and_then(|id| scene.get(id)) {
         gizmo::draw(obj, state.tool, &state.camera, center);
+    }
+}
+
+pub fn draw_camera_frame(scene: &Scene, state: &EditorState, center: [f32; 2]) {
+    let view = camera_view(scene, state);
+    let half_w = FRAME_WIDTH * 0.5 / view.zoom;
+    let half_h = FRAME_HEIGHT * 0.5 / view.zoom;
+    let (s, c) = view.rotation.to_radians().sin_cos();
+    let local = [
+        [-half_w, -half_h],
+        [half_w, -half_h],
+        [half_w, half_h],
+        [-half_w, half_h],
+    ];
+
+    let mut points = Vec::with_capacity(4);
+    for corner in local.iter() {
+        let x = corner[0];
+        let y = corner[1];
+        let world = [view.center[0] + x * c - y * s, view.center[1] + x * s + y * c];
+        points.push(state.camera.world_to_screen(world, center));
+    }
+
+    let selected = state.selected == Some(CAMERA_ID);
+    let color = if selected {
+        SKYBLUE
+    } else {
+        Color::new(0.4, 0.8, 1.0, 0.35)
+    };
+    let thickness = if selected { 2.0 } else { 1.0 };
+
+    for i in 0..4 {
+        let a = points[i];
+        let b = points[(i + 1) % 4];
+        draw_line(a[0], a[1], b[0], b[1], thickness, color);
     }
 }

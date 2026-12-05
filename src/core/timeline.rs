@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use super::camera::{SceneCamera, CAMERA_ID};
 use super::object::{Object, ObjectId};
 use crate::animation::{Curve, Easing};
 
@@ -14,6 +15,11 @@ pub enum Property {
     ColorR,
     ColorG,
     ColorB,
+    CameraX,
+    CameraY,
+    CameraZoom,
+    CameraRotation,
+    CameraShake,
 }
 
 impl Property {
@@ -29,6 +35,14 @@ impl Property {
         Property::ColorB,
     ];
 
+    pub const CAMERA: [Property; 5] = [
+        Property::CameraX,
+        Property::CameraY,
+        Property::CameraZoom,
+        Property::CameraRotation,
+        Property::CameraShake,
+    ];
+
     pub fn label(self) -> &'static str {
         match self {
             Property::PositionX => "Position X",
@@ -40,7 +54,23 @@ impl Property {
             Property::ColorR => "Color R",
             Property::ColorG => "Color G",
             Property::ColorB => "Color B",
+            Property::CameraX => "Camera X",
+            Property::CameraY => "Camera Y",
+            Property::CameraZoom => "Camera Zoom",
+            Property::CameraRotation => "Camera Rotation",
+            Property::CameraShake => "Camera Shake",
         }
+    }
+
+    pub fn is_camera(self) -> bool {
+        matches!(
+            self,
+            Property::CameraX
+                | Property::CameraY
+                | Property::CameraZoom
+                | Property::CameraRotation
+                | Property::CameraShake
+        )
     }
 
     pub fn affects_physics(self) -> bool {
@@ -72,6 +102,11 @@ impl Property {
             Property::ColorR => object.color[0],
             Property::ColorG => object.color[1],
             Property::ColorB => object.color[2],
+            Property::CameraX
+            | Property::CameraY
+            | Property::CameraZoom
+            | Property::CameraRotation
+            | Property::CameraShake => 0.0,
         }
     }
 
@@ -86,6 +121,33 @@ impl Property {
             Property::ColorR => object.color[0] = value.clamp(0.0, 1.0),
             Property::ColorG => object.color[1] = value.clamp(0.0, 1.0),
             Property::ColorB => object.color[2] = value.clamp(0.0, 1.0),
+            Property::CameraX
+            | Property::CameraY
+            | Property::CameraZoom
+            | Property::CameraRotation
+            | Property::CameraShake => {}
+        }
+    }
+
+    pub fn read_camera(self, camera: &SceneCamera) -> f32 {
+        match self {
+            Property::CameraX => camera.position[0],
+            Property::CameraY => camera.position[1],
+            Property::CameraZoom => camera.zoom,
+            Property::CameraRotation => camera.rotation,
+            Property::CameraShake => camera.shake,
+            _ => 0.0,
+        }
+    }
+
+    pub fn write_camera(self, camera: &mut SceneCamera, value: f32) {
+        match self {
+            Property::CameraX => camera.position[0] = value,
+            Property::CameraY => camera.position[1] = value,
+            Property::CameraZoom => camera.zoom = value.clamp(0.05, 20.0),
+            Property::CameraRotation => camera.rotation = value,
+            Property::CameraShake => camera.shake = value.max(0.0),
+            _ => {}
         }
     }
 }
@@ -328,11 +390,23 @@ impl Timeline {
         self.apply_where(objects, time, |property| !property.affects_physics());
     }
 
+    pub fn apply_camera(&self, camera: &mut SceneCamera, time: f32) {
+        for track in self
+            .tracks
+            .iter()
+            .filter(|t| t.visible && t.object == CAMERA_ID)
+        {
+            if let Some(value) = track.curve.evaluate(time) {
+                track.property.write_camera(camera, value);
+            }
+        }
+    }
+
     fn apply_where(&self, objects: &mut [Object], time: f32, include: impl Fn(Property) -> bool) {
         for track in self
             .tracks
             .iter()
-            .filter(|t| t.visible && include(t.property))
+            .filter(|t| t.visible && t.object != CAMERA_ID && include(t.property))
         {
             let Some(value) = track.curve.evaluate(time) else {
                 continue;
@@ -609,5 +683,96 @@ mod tests {
         track.source = ControlSource::Keyframes;
         track.visible = false;
         assert!(!scene.timeline.drives_transform(id));
+    }
+
+    #[test]
+    fn camera_tracks_drive_the_scene_camera() {
+        let (mut scene, _) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(CAMERA_ID, Property::CameraX, 0.0, 0.0, Easing::Linear);
+        scene
+            .timeline
+            .set_key(CAMERA_ID, Property::CameraX, 1.0, 100.0, Easing::Linear);
+        scene.apply_timeline(0.5);
+        assert!(close(scene.camera.position[0], 50.0));
+    }
+
+    #[test]
+    fn camera_values_are_clamped() {
+        let (mut scene, _) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(CAMERA_ID, Property::CameraZoom, 0.0, 100.0, Easing::Linear);
+        scene
+            .timeline
+            .set_key(CAMERA_ID, Property::CameraShake, 0.0, -5.0, Easing::Linear);
+        scene.apply_timeline_visual(0.0);
+        assert_eq!(scene.camera.zoom, 20.0);
+        assert_eq!(scene.camera.shake, 0.0);
+    }
+
+    #[test]
+    fn camera_tracks_do_not_touch_objects() {
+        let (mut scene, id) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(CAMERA_ID, Property::CameraY, 0.0, 500.0, Easing::Linear);
+        scene.apply_timeline(0.0);
+        assert_eq!(scene.get(id).unwrap().transform.position, [0.0, 0.0]);
+    }
+
+    #[test]
+    fn hidden_camera_track_is_skipped() {
+        let (mut scene, _) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(CAMERA_ID, Property::CameraX, 0.0, 80.0, Easing::Linear);
+        scene
+            .timeline
+            .track_mut(CAMERA_ID, Property::CameraX)
+            .unwrap()
+            .visible = false;
+        scene.apply_timeline(0.0);
+        assert_eq!(scene.camera.position[0], 0.0);
+    }
+
+    #[test]
+    fn camera_cannot_be_removed() {
+        let (mut scene, _) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(CAMERA_ID, Property::CameraX, 0.0, 1.0, Easing::Linear);
+        scene.remove(CAMERA_ID);
+        assert_eq!(scene.timeline.tracks.len(), 1);
+    }
+
+    #[test]
+    fn removing_followed_object_clears_follow() {
+        let (mut scene, id) = scene_with_cube();
+        scene.camera.follow = Some(id);
+        scene.remove(id);
+        assert_eq!(scene.camera.follow, None);
+    }
+
+    #[test]
+    fn read_property_covers_objects_and_camera() {
+        let (mut scene, id) = scene_with_cube();
+        scene.camera.zoom = 2.0;
+        assert_eq!(scene.read_property(CAMERA_ID, Property::CameraZoom), Some(2.0));
+        assert_eq!(scene.read_property(id, Property::PositionX), Some(0.0));
+        assert_eq!(scene.read_property(999, Property::PositionX), None);
+    }
+
+    #[test]
+    fn camera_properties_are_classified() {
+        for property in Property::CAMERA {
+            assert!(property.is_camera());
+            assert!(!property.affects_physics());
+            assert!(!property.drives_body());
+        }
+        for property in Property::ALL {
+            assert!(!property.is_camera());
+        }
     }
 }

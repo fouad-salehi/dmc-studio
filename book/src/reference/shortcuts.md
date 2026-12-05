@@ -19,7 +19,7 @@ Keyboard shortcuts are disabled while you type in a text field.
 | `Ctrl+Y` or `Ctrl+Shift+Z` | Redo |
 | `Ctrl+D` | Duplicate the selected object |
 | `Delete` or `Backspace` | Delete the selected object |
-| `F` | Move the camera to the selected object |
+| `F` | Move the editing view to the selected object, or to the camera's current view when the `Camera` is selected |
 
 ## Timeline
 
@@ -39,10 +39,12 @@ Keyboard shortcuts are disabled while you type in a text field.
 | Input | Action |
 |---|---|
 | Mouse wheel | Zoom at the cursor |
-| Right or middle button drag | Pan the camera |
+| Right or middle button drag | Pan the editing view |
 | Left click | Select or drag, depending on the tool |
 | Double-click in a track row | Add a keyframe |
 | Right-click on a keyframe | Open the easing and delete menu |
+
+The mouse works in the Viewport only when `Camera Preview` is off.
 
 ## See Also
 

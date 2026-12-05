@@ -1,4 +1,5 @@
 pub mod body;
+pub mod camera;
 pub mod object;
 pub mod scene;
 pub mod timeline;

@@ -10,7 +10,7 @@ An easy comparison: if you tell a friend "be at the door at second 0 and at the 
 
 ## Why Does It Matter?
 
-Keyframes give you exact control over motion that physics alone cannot produce: a fade-out, a slide, a rotation that ends at a precise angle, a color change at the right beat.
+Keyframes give you exact control over motion that physics alone cannot produce: a fade-out, a slide, a rotation that ends at a precise angle, a color change at the right beat, a camera that pushes in.
 
 ## In DMC Studio
 
@@ -27,7 +27,7 @@ Changing FPS does not move keyframes that already exist. Only new keyframes snap
 
 ### The Playhead
 
-The orange vertical line is the **playhead**: the moment you are looking at. Click or drag on the ruler to move it. The objects in the scene take the pose that the tracks define at that moment, so dragging the playhead plays your animation by hand.
+The orange vertical line is the **playhead**: the moment you are looking at. Click or drag on the ruler to move it. The objects in the scene, and the camera, take the pose that the tracks define at that moment, so dragging the playhead plays your animation by hand.
 
 The buttons next to the transport controls jump to the start (`|<`), step one frame back (`<`), step one frame forward (`>`) and jump to the end (`>|`). The `Left` and `Right` arrow keys also step one frame.
 
@@ -37,8 +37,8 @@ Moving the playhead is not recorded in Undo history.
 
 There are three ways:
 
-- **Inspector:** move the playhead, set a value, then press `Key` next to the property. Press `Unkey` to remove the keyframe at the playhead. Keys are available for Position X and Y, Rotation, Scale X and Y and Opacity.
-- **`+ Track` menu:** with an object selected, choose a property. A keyframe is created at the playhead with the property's current value. This is the way to key Color R, G and B.
+- **Inspector:** move the playhead, set a value, then press `Key` next to the property. Press `Unkey` to remove the keyframe at the playhead. Keys are available for an object's Position X and Y, Rotation, Scale X and Y and Opacity, and for the camera's Position, Zoom, Rotation and Shake Amount.
+- **`+ Track` menu:** with an object or the `Camera` selected, choose a property. A keyframe is created at the playhead with the property's current value. This is the way to key Color R, G and B.
 - **Double-click** an empty spot in a track row to add a keyframe at that time.
 
 ### Editing Keyframes
@@ -54,7 +54,9 @@ Each track row has:
 - `Show`: when off, the track is ignored completely.
 - `Lock`: when on, the track cannot be edited. Its diamonds turn gray.
 - `x`: delete the track (not possible while it is locked).
-- `Anim` or `Phys`: only for Position X, Position Y and Rotation. See [Combining Physics and Keyframes](physics-and-keyframes.md).
+- `Anim` or `Phys`: only for an object's Position X, Position Y and Rotation. See [Combining Physics and Keyframes](physics-and-keyframes.md).
+
+Track rows are named `Object / Property`. The camera's rows start with `Camera`.
 
 ### How Values Are Calculated
 
@@ -86,4 +88,5 @@ Duration limits where you can place keyframes and how far the playhead goes. It 
 
 - [Easing](easing.md)
 - [Combining Physics and Keyframes](physics-and-keyframes.md)
+- [Camera](../effects/camera.md)
 - [Transform Tools](../interface/tools.md)
