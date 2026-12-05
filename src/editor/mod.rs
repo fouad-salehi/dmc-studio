@@ -9,6 +9,7 @@ use crate::animation::Easing;
 use crate::core::body::BodyType;
 use crate::core::camera::{CameraView, CAMERA_ID, FRAME_HEIGHT, FRAME_WIDTH};
 use crate::core::object::{Object, ObjectId, Shape};
+use crate::core::particles::{EmitMode, Emitter, ParticleShape, Preset};
 use crate::core::scene::Scene;
 use crate::core::timeline::{Property, Timeline};
 use crate::engine::{PlayMode, Playback};
@@ -146,13 +147,17 @@ impl EditorState {
     }
 }
 
-pub fn camera_view(scene: &Scene, state: &EditorState) -> CameraView {
-    let playing = state.playback.mode() != PlayMode::Stopped;
-    let time = if playing {
+pub fn particle_time(state: &EditorState) -> f32 {
+    if state.playback.mode() != PlayMode::Stopped {
         state.playback.time()
     } else {
         state.timeline_view.playhead
-    };
+    }
+}
+
+pub fn camera_view(scene: &Scene, state: &EditorState) -> CameraView {
+    let playing = state.playback.mode() != PlayMode::Stopped;
+    let time = particle_time(state);
     let follow_point = if playing {
         state.playback.follow_point()
     } else {
@@ -261,6 +266,15 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
                         state.selected = Some(id);
                     }
                 });
+                ui.menu_button("+ Emitter", |ui| {
+                    for preset in Preset::ALL {
+                        if ui.button(preset.label()).clicked() {
+                            let id = scene.add_emitter(preset, state.camera.offset);
+                            state.selected = Some(id);
+                            ui.close_menu();
+                        }
+                    }
+                });
             });
             ui.separator();
             if ui
@@ -296,25 +310,27 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
     egui::SidePanel::right("inspector")
         .default_width(340.0)
         .show(ctx, |ui| {
-            ui.heading("Inspector");
-            ui.separator();
-            match state.selected {
-                Some(CAMERA_ID) => {
-                    let playhead = state.timeline_view.playhead;
-                    ui.add_enabled_ui(editing, |ui| camera_inspector_ui(ui, scene, playhead));
-                }
-                Some(id) if scene.get(id).is_some() => {
-                    let playhead = state.timeline_view.playhead;
-                    if let Some((obj, timeline)) = scene.object_with_timeline(id) {
-                        ui.add_enabled_ui(editing, |ui| inspector_ui(ui, obj, timeline, playhead));
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                ui.heading("Inspector");
+                ui.separator();
+                match state.selected {
+                    Some(CAMERA_ID) => {
+                        let playhead = state.timeline_view.playhead;
+                        ui.add_enabled_ui(editing, |ui| camera_inspector_ui(ui, scene, playhead));
+                    }
+                    Some(id) if scene.get(id).is_some() => {
+                        let playhead = state.timeline_view.playhead;
+                        if let Some((obj, timeline)) = scene.object_with_timeline(id) {
+                            ui.add_enabled_ui(editing, |ui| inspector_ui(ui, obj, timeline, playhead));
+                        }
+                    }
+                    _ => {
+                        ui.label("No selection");
+                        ui.separator();
+                        ui.add_enabled_ui(editing, |ui| scene_ui(ui, scene));
                     }
                 }
-                _ => {
-                    ui.label("No selection");
-                    ui.separator();
-                    ui.add_enabled_ui(editing, |ui| scene_ui(ui, scene));
-                }
-            }
+            });
         });
 
     state.pointer_over_ui = ctx.is_pointer_over_area();
@@ -446,6 +462,100 @@ fn key_button(
     }
 }
 
+fn drag_row(ui: &mut egui::Ui, label: &str, value: &mut f32, speed: f64, suffix: &str) {
+    ui.horizontal(|ui| {
+        ui.label(label);
+        ui.add(egui::DragValue::new(value).speed(speed).suffix(suffix));
+    });
+}
+
+fn emitter_ui(ui: &mut egui::Ui, emitter: &mut Emitter, start_here: f32) {
+    ui.separator();
+    ui.label("Particle Emitter");
+
+    egui::ComboBox::from_label("Preset")
+        .selected_text(emitter.preset.label())
+        .show_ui(ui, |ui| {
+            for preset in Preset::ALL {
+                if ui
+                    .selectable_label(emitter.preset == preset, preset.label())
+                    .clicked()
+                {
+                    if preset == Preset::Custom {
+                        emitter.preset = Preset::Custom;
+                    } else {
+                        emitter.apply_preset(preset);
+                    }
+                }
+            }
+        });
+
+    egui::ComboBox::from_label("Mode")
+        .selected_text(emitter.mode.label())
+        .show_ui(ui, |ui| {
+            for mode in EmitMode::ALL {
+                ui.selectable_value(&mut emitter.mode, mode, mode.label());
+            }
+        });
+
+    ui.horizontal(|ui| {
+        ui.label("Start");
+        ui.add(egui::DragValue::new(&mut emitter.start).speed(0.01).suffix("s"));
+        if ui.small_button("At playhead").clicked() {
+            emitter.start = start_here;
+        }
+    });
+
+    match emitter.mode {
+        EmitMode::Stream => {
+            drag_row(ui, "Rate", &mut emitter.rate, 0.5, " /s");
+            drag_row(ui, "Duration (0 = endless)", &mut emitter.duration, 0.02, " s");
+        }
+        EmitMode::Burst => {
+            ui.horizontal(|ui| {
+                ui.label("Count");
+                ui.add(egui::DragValue::new(&mut emitter.count).speed(1.0));
+            });
+        }
+    }
+
+    drag_row(ui, "Lifetime", &mut emitter.lifetime, 0.02, " s");
+    drag_row(ui, "Lifetime Variation", &mut emitter.lifetime_variation, 0.01, "");
+    drag_row(ui, "Speed", &mut emitter.speed, 1.0, " px/s");
+    drag_row(ui, "Speed Variation", &mut emitter.speed_variation, 0.01, "");
+    drag_row(ui, "Angle", &mut emitter.angle, 0.5, "°");
+    drag_row(ui, "Spread", &mut emitter.spread, 0.5, "°");
+    drag_row(ui, "Gravity", &mut emitter.gravity, 5.0, " px/s²");
+    drag_row(ui, "Drag", &mut emitter.drag, 0.01, "");
+    drag_row(ui, "Size Start", &mut emitter.size_start, 0.2, " px");
+    drag_row(ui, "Size End", &mut emitter.size_end, 0.2, " px");
+    drag_row(ui, "Size Variation", &mut emitter.size_variation, 0.01, "");
+    drag_row(ui, "Spin", &mut emitter.spin, 1.0, "°/s");
+
+    egui::ComboBox::from_label("Shape")
+        .selected_text(emitter.shape.label())
+        .show_ui(ui, |ui| {
+            for shape in ParticleShape::ALL {
+                ui.selectable_value(&mut emitter.shape, shape, shape.label());
+            }
+        });
+
+    ui.horizontal(|ui| {
+        ui.label("Color Start");
+        ui.color_edit_button_rgba_unmultiplied(&mut emitter.color_start);
+    });
+    ui.horizontal(|ui| {
+        ui.label("Color End");
+        ui.color_edit_button_rgba_unmultiplied(&mut emitter.color_end);
+    });
+    ui.horizontal(|ui| {
+        ui.label("Seed");
+        ui.add(egui::DragValue::new(&mut emitter.seed).speed(1.0));
+    });
+
+    emitter.sanitize();
+}
+
 fn inspector_ui(ui: &mut egui::Ui, obj: &mut Object, timeline: &mut Timeline, playhead: f32) {
     ui.text_edit_singleline(&mut obj.name);
     ui.checkbox(&mut obj.visible, "Visible");
@@ -545,6 +655,11 @@ fn inspector_ui(ui: &mut egui::Ui, obj: &mut Object, timeline: &mut Timeline, pl
         ui.label("Color");
         ui.color_edit_button_rgba_unmultiplied(&mut obj.color);
     });
+
+    let start_here = timeline.snap(playhead);
+    if let Some(emitter) = obj.emitter.as_mut() {
+        emitter_ui(ui, emitter, start_here);
+    }
 }
 
 pub fn handle_shortcuts(scene: &mut Scene, state: &mut EditorState) {

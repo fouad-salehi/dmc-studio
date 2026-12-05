@@ -11,6 +11,7 @@ use macroquad::prelude::*;
 use crate::core::body::BodyType;
 use crate::core::camera::{FRAME_HEIGHT, FRAME_WIDTH};
 use crate::core::object::Shape;
+use crate::core::particles::collect as collect_particles;
 use crate::core::scene::Scene;
 use crate::editor::EditorState;
 use crate::renderer::ViewCamera;
@@ -72,6 +73,7 @@ async fn main() {
 
         let center = [viewport.center().x, viewport.center().y];
         let size = [viewport.width(), viewport.height()];
+        let particles = collect_particles(&scene.objects, &scene.timeline, editor::particle_time(&state));
 
         if state.preview_camera {
             let view = editor::camera_view(&scene, &state);
@@ -82,9 +84,11 @@ async fn main() {
                 rotation: view.rotation,
             };
             renderer::draw_scene(&scene, &preview, None, center, size, false);
+            renderer::draw_particles(&particles, &preview, center);
             renderer::draw_letterbox(center, size, [FRAME_WIDTH * fit, FRAME_HEIGHT * fit]);
         } else {
             renderer::draw_scene(&scene, &state.camera, state.selected, center, size, true);
+            renderer::draw_particles(&particles, &state.camera, center);
             renderer::draw_physics_debug(
                 &scene,
                 &state.camera,

@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::body::PhysicsProps;
+use super::particles::Emitter;
 use super::transform::Transform;
 
 pub type ObjectId = u64;
@@ -20,6 +21,7 @@ pub struct Object {
     pub color: [f32; 4],
     pub visible: bool,
     pub physics: PhysicsProps,
+    pub emitter: Option<Emitter>,
 }
 
 impl Object {

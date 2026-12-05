@@ -2,6 +2,7 @@ use macroquad::prelude::*;
 
 use crate::core::body::BodyType;
 use crate::core::object::{ObjectId, Shape};
+use crate::core::particles::{Particle, ParticleShape};
 use crate::core::scene::Scene;
 
 #[derive(Clone, Copy, Debug)]
@@ -78,15 +79,19 @@ pub fn draw_scene(
     selected: Option<ObjectId>,
     center: [f32; 2],
     size: [f32; 2],
-    show_grid: bool,
+    editor_view: bool,
 ) {
-    if show_grid {
+    if editor_view {
         draw_grid(camera, center, size);
     }
 
     let outline = Color::new(0.2, 0.6, 1.0, 1.0);
 
-    for obj in scene.objects.iter().filter(|o| o.visible) {
+    for obj in scene
+        .objects
+        .iter()
+        .filter(|o| o.visible && (editor_view || o.emitter.is_none()))
+    {
         let color = Color::new(obj.color[0], obj.color[1], obj.color[2], obj.color[3]);
         let is_selected = selected == Some(obj.id);
 
@@ -115,6 +120,36 @@ pub fn draw_scene(
                 if is_selected {
                     draw_circle_lines(c[0], c[1], r, 2.0, outline);
                 }
+            }
+        }
+    }
+}
+
+pub fn draw_particles(particles: &[Particle], camera: &ViewCamera, center: [f32; 2]) {
+    for particle in particles {
+        let size = particle.size * camera.zoom;
+        if size <= 0.0 {
+            continue;
+        }
+        let c = camera.world_to_screen(particle.position, center);
+        let color = Color::new(
+            particle.color[0],
+            particle.color[1],
+            particle.color[2],
+            particle.color[3].clamp(0.0, 1.0),
+        );
+        match particle.shape {
+            ParticleShape::Circle => draw_circle(c[0], c[1], size * 0.5, color),
+            ParticleShape::Square => {
+                let half = size * 0.5;
+                let (s, co) = (particle.rotation - camera.rotation).to_radians().sin_cos();
+                let local = [[-half, -half], [half, -half], [half, half], [-half, half]];
+                let mut corners = [vec2(0.0, 0.0); 4];
+                for (i, p) in local.iter().enumerate() {
+                    corners[i] = vec2(c[0] + p[0] * co - p[1] * s, c[1] + p[0] * s + p[1] * co);
+                }
+                draw_triangle(corners[0], corners[1], corners[2], color);
+                draw_triangle(corners[0], corners[2], corners[3], color);
             }
         }
     }

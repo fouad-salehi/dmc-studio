@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-use super::body::PhysicsProps;
+use super::body::{BodyType, PhysicsProps};
 use super::camera::{SceneCamera, CAMERA_ID};
 use super::object::{Object, ObjectId, Shape};
+use super::particles::{Emitter, Preset};
 use super::timeline::{Property, Timeline};
 use super::transform::Transform;
 
@@ -50,7 +51,19 @@ impl Scene {
             color: [0.9, 0.9, 0.9, 1.0],
             visible: true,
             physics,
+            emitter: None,
         });
+        id
+    }
+
+    pub fn add_emitter(&mut self, preset: Preset, position: [f32; 2]) -> ObjectId {
+        let id = self.add(preset.label(), Shape::Circle { radius: 14.0 }, position);
+        if let Some(object) = self.get_mut(id) {
+            object.color = [1.0, 0.6, 0.2, 1.0];
+            object.physics.body_type = BodyType::Static;
+            object.physics.angular_damping = 0.0;
+            object.emitter = Some(Emitter::from_preset(preset));
+        }
         id
     }
 
