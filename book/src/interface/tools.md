@@ -1,63 +1,74 @@
-# Transform Tools
+# Interface Tour
 
-Tools decide what clicking and dragging in the Viewport does. The active tool is highlighted in the Toolbar, and the keys `Q`, `W`, `E` and `R` switch between them.
+The main screen has five areas. Each has a specific job.
 
-## Select (Q)
+## Toolbar (Top)
 
-Selection only. Click an object to select it (a blue outline appears). Clicking empty space clears the selection. This tool never moves anything, so it is safe for looking around.
+- **Tools:** `Select`, `Move`, `Rotate`, `Scale`, `Rectangle` and `Circle`. See [Transform Tools](tools.md).
+- **Snap:** when on, movement, rotation and scale stick to round steps. The number next to it is the movement step.
+- **Debug:** three checkboxes, `Shapes`, `Velocity` and `Contacts`, that draw physics information over the scene.
+- **Camera Preview:** shows the scene through the scene camera, with the fade and flash effects. See [Camera](../effects/camera.md).
+- **Undo and Redo:** step backward and forward through your edits.
 
-## Move (W)
+## Hierarchy (Left)
 
-Drag an object to move it. The grab point is where you clicked, not the object's center, so the object does not jump when you start dragging.
+The list of every object in the scene. Click a name to select that object. The `Camera` entry at the top selects the scene camera, and `Effects` selects the fade and flash settings.
 
-The selected object shows two arrows: red for the X axis and green for the Y axis.
+- `+ Rectangle` and `+ Circle`: add a new object at the center of the view.
+- `+ Ground`: add a wide static ground below the view.
+- `+ Emitter`: open a menu of particle presets and add an emitter. See [Particles](../effects/particles.md).
+- `Duplicate`: copy the selected object, slightly below and to the right of the original. The copy's name ends with `_copy`.
+- `Delete`: remove the selected object.
 
-## Rotate (E)
+> **Note:** the list is flat for now. Grouping and parent-child relationships do not exist yet.
 
-Drag to rotate the object around its own center. The object follows the angle of your cursor: moving the mouse around the center turns the object by the same amount. A yellow ring and an angle line appear on the object.
+## Viewport (Center)
 
-> **Rotation direction:** positive values turn clockwise, because the Y axis points down. See [Coordinates and Units](../concepts/coordinates-units.md).
+The main workspace, where you see the scene and work on it.
 
-## Scale (R)
+- **Zoom:** mouse wheel. Zoom is centered on the cursor, not on the middle of the screen.
+- **Pan:** hold the right or middle mouse button and drag.
+- **Select:** left click an object. When objects overlap, the topmost one (the last in the list) is selected. Hidden objects cannot be selected.
+- **Grid:** faint lines every 100 units. The zero axes are brighter.
+- **Camera frame:** the blue rectangle shows what the scene camera sees.
+- **Emitter marker:** an orange circle shows where a particle emitter sits. It appears only in the editing view.
 
-Drag to resize. The scale changes with the ratio of the cursor's distance from the center to its distance when the drag began: moving away enlarges, moving closer shrinks. The minimum scale is 0.01. Two orange square handles appear on the object.
+## Inspector (Right)
 
-> **Note:** for a circle only the X scale counts, so a circle always stays a circle.
+Shows the properties of the selected object and lets you edit them:
 
-## Rectangle and Circle
+- Name and visibility
+- **Transform:** position, rotation and scale
+- **Shape:** rectangle size or circle radius
+- **Physics:** body type, mass, friction and more
+- Opacity and color
+- **Particle Emitter:** the settings of a particle emitter, shown only for emitters
 
-Select one of these and **click once** in the Viewport to create a new object right there (a 100 by 100 rectangle, or a circle with radius 50). The tool switches back to `Select` after creating the object.
+Next to Position, Rotation, Scale and Opacity there is a `Key` button. It stores the current value as a keyframe at the playhead. See [Timeline and Keyframes](../animation/timeline-keyframes.md).
 
-## Snap
+When the `Camera` is selected, the Inspector shows the camera settings. When `Effects` is selected, it shows Fade and Flash. When nothing is selected, it shows the **scene gravity**. The Inspector scrolls when its content is longer than the window.
 
-With `Snap` on in the Toolbar:
+## Timeline (Bottom)
 
-| Action | Snaps to |
-|---|---|
-| Moving | multiples of the step (default 10 units) |
-| Rotating | multiples of 15 degrees |
-| Scaling | multiples of 0.1 |
+The home of playback and animation:
 
-Snap is great for tidy, precise layouts. Turn it off for subtle movements.
+- `Play` and `Pause`: start or temporarily stop.
+- `Stop`: end the simulation and return to the state before `Play`.
+- `Step`: advance by exactly one small step (one sixtieth of a second).
+- Frame buttons, the frame counter, FPS, Duration and Zoom.
+- The `+ Track` menu for adding tracks to the selected object, the camera or the effects.
+- **Impulse:** push the selected object or every object during a simulation, or place timed impulses on the timeline.
+- The ruler with the playhead, one row for each track and an `Impulses` lane.
 
-## Related Shortcuts
+## While the Simulation Runs
 
-| Key | Action |
-|---|---|
-| `Q` / `W` / `E` / `R` | Select / Move / Rotate / Scale |
-| `Ctrl+D` | duplicate the selected object |
-| `Delete` or `Backspace` | delete |
-| `F` | move the camera to the selected object |
-
-Shortcuts do not work while you are typing in a text field.
-
-## Common Mistakes
-
-- **The tools are grayed out:** the simulation is running. Press `Stop`.
-- **Clicking an object does not select it:** the object may be hidden (`Visible` is off) or sit underneath another object.
-- **I wanted to drag the object but it only got selected:** the active tool is `Select`. Switch to `Move`.
+During `Play` or `Pause`, scene editing is locked: the tools, the Hierarchy buttons, the Inspector, keyframe editing and Undo are disabled. Changing things by hand in the middle of a simulation would mix with the physics result. Selecting objects in the Hierarchy still works, so you can watch their live values and choose the target of an impulse. Press `Stop` to edit again.
 
 ## See Also
 
-- [Interface Tour](tour.md)
+- [Transform Tools](tools.md)
 - [Scenes and Objects](../concepts/scene-objects.md)
+- [Timeline and Keyframes](../animation/timeline-keyframes.md)
+- [Camera](../effects/camera.md)
+- [Particles](../effects/particles.md)
+- [Fade and Flash](../effects/fade-flash.md)

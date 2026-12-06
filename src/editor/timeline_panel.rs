@@ -3,6 +3,7 @@ use egui_macroquad::egui;
 use super::EditorState;
 use crate::animation::{Easing, Keyframe};
 use crate::core::camera::CAMERA_ID;
+use crate::core::effects::EFFECTS_ID;
 use crate::core::object::ObjectId;
 use crate::core::scene::Scene;
 use crate::core::timeline::{ControlSource, Property};
@@ -72,6 +73,10 @@ fn short(name: &str) -> String {
 
 fn playhead_color() -> egui::Color32 {
     egui::Color32::from_rgb(255, 120, 40)
+}
+
+fn is_special(id: ObjectId) -> bool {
+    id == CAMERA_ID || id == EFFECTS_ID
 }
 
 impl EditorState {
@@ -187,10 +192,10 @@ fn transport_row(ui: &mut egui::Ui, scene: &mut Scene, state: &mut EditorState, 
         let selected = state.selected;
         ui.add_enabled_ui(editing && selected.is_some(), |ui| {
             ui.menu_button("+ Track", |ui| {
-                let properties: &[Property] = if selected == Some(CAMERA_ID) {
-                    &Property::CAMERA
-                } else {
-                    &Property::ALL
+                let properties: &[Property] = match selected {
+                    Some(CAMERA_ID) => &Property::CAMERA,
+                    Some(EFFECTS_ID) => &Property::EFFECTS,
+                    _ => &Property::ALL,
                 };
                 for property in properties.iter().copied() {
                     if ui.button(property.label()).clicked() {
@@ -231,7 +236,7 @@ fn impulse_row(ui: &mut egui::Ui, scene: &mut Scene, state: &mut EditorState, ed
         ui.separator();
 
         let playhead = state.timeline_view.playhead;
-        let selected = state.selected.filter(|id| *id != CAMERA_ID);
+        let selected = state.selected.filter(|id| !is_special(*id));
         ui.add_enabled_ui(editing, |ui| {
             if ui
                 .add_enabled(selected.is_some(), egui::Button::new("Add at playhead (selected)"))
@@ -260,6 +265,8 @@ fn tracks_area(
         .map(|track| {
             let object_name = if track.object == CAMERA_ID {
                 "Camera"
+            } else if track.object == EFFECTS_ID {
+                "Effects"
             } else {
                 scene
                     .get(track.object)

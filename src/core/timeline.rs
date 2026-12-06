@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::camera::{SceneCamera, CAMERA_ID};
+use super::effects::{SceneEffects, EFFECTS_ID};
 use super::object::{Object, ObjectId};
 use crate::animation::{Curve, Easing};
 
@@ -20,6 +21,8 @@ pub enum Property {
     CameraZoom,
     CameraRotation,
     CameraShake,
+    Fade,
+    Flash,
 }
 
 impl Property {
@@ -43,6 +46,8 @@ impl Property {
         Property::CameraShake,
     ];
 
+    pub const EFFECTS: [Property; 2] = [Property::Fade, Property::Flash];
+
     pub fn label(self) -> &'static str {
         match self {
             Property::PositionX => "Position X",
@@ -59,6 +64,8 @@ impl Property {
             Property::CameraZoom => "Camera Zoom",
             Property::CameraRotation => "Camera Rotation",
             Property::CameraShake => "Camera Shake",
+            Property::Fade => "Fade",
+            Property::Flash => "Flash",
         }
     }
 
@@ -71,6 +78,10 @@ impl Property {
                 | Property::CameraRotation
                 | Property::CameraShake
         )
+    }
+
+    pub fn is_effects(self) -> bool {
+        matches!(self, Property::Fade | Property::Flash)
     }
 
     pub fn affects_physics(self) -> bool {
@@ -106,7 +117,9 @@ impl Property {
             | Property::CameraY
             | Property::CameraZoom
             | Property::CameraRotation
-            | Property::CameraShake => 0.0,
+            | Property::CameraShake
+            | Property::Fade
+            | Property::Flash => 0.0,
         }
     }
 
@@ -125,7 +138,9 @@ impl Property {
             | Property::CameraY
             | Property::CameraZoom
             | Property::CameraRotation
-            | Property::CameraShake => {}
+            | Property::CameraShake
+            | Property::Fade
+            | Property::Flash => {}
         }
     }
 
@@ -147,6 +162,22 @@ impl Property {
             Property::CameraZoom => camera.zoom = value.clamp(0.05, 20.0),
             Property::CameraRotation => camera.rotation = value,
             Property::CameraShake => camera.shake = value.max(0.0),
+            _ => {}
+        }
+    }
+
+    pub fn read_effects(self, effects: &SceneEffects) -> f32 {
+        match self {
+            Property::Fade => effects.fade,
+            Property::Flash => effects.flash,
+            _ => 0.0,
+        }
+    }
+
+    pub fn write_effects(self, effects: &mut SceneEffects, value: f32) {
+        match self {
+            Property::Fade => effects.fade = value.clamp(0.0, 1.0),
+            Property::Flash => effects.flash = value.clamp(0.0, 1.0),
             _ => {}
         }
     }
@@ -402,12 +433,22 @@ impl Timeline {
         }
     }
 
-    fn apply_where(&self, objects: &mut [Object], time: f32, include: impl Fn(Property) -> bool) {
+    pub fn apply_effects(&self, effects: &mut SceneEffects, time: f32) {
         for track in self
             .tracks
             .iter()
-            .filter(|t| t.visible && t.object != CAMERA_ID && include(t.property))
+            .filter(|t| t.visible && t.object == EFFECTS_ID)
         {
+            if let Some(value) = track.curve.evaluate(time) {
+                track.property.write_effects(effects, value);
+            }
+        }
+    }
+
+    fn apply_where(&self, objects: &mut [Object], time: f32, include: impl Fn(Property) -> bool) {
+        for track in self.tracks.iter().filter(|t| {
+            t.visible && t.object != CAMERA_ID && t.object != EFFECTS_ID && include(t.property)
+        }) {
             let Some(value) = track.curve.evaluate(time) else {
                 continue;
             };
@@ -768,11 +809,94 @@ mod tests {
     fn camera_properties_are_classified() {
         for property in Property::CAMERA {
             assert!(property.is_camera());
+            assert!(!property.is_effects());
             assert!(!property.affects_physics());
             assert!(!property.drives_body());
         }
         for property in Property::ALL {
             assert!(!property.is_camera());
+            assert!(!property.is_effects());
+        }
+    }
+
+    #[test]
+    fn effects_tracks_drive_the_scene_effects() {
+        let (mut scene, _) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(EFFECTS_ID, Property::Fade, 0.0, 1.0, Easing::Linear);
+        scene
+            .timeline
+            .set_key(EFFECTS_ID, Property::Fade, 1.0, 0.0, Easing::Linear);
+        scene.apply_timeline_visual(0.5);
+        assert!(close(scene.effects.fade, 0.5));
+    }
+
+    #[test]
+    fn effects_values_are_clamped() {
+        let (mut scene, _) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(EFFECTS_ID, Property::Flash, 0.0, 7.0, Easing::Linear);
+        scene
+            .timeline
+            .set_key(EFFECTS_ID, Property::Fade, 0.0, -3.0, Easing::Linear);
+        scene.apply_timeline(0.0);
+        assert_eq!(scene.effects.flash, 1.0);
+        assert_eq!(scene.effects.fade, 0.0);
+    }
+
+    #[test]
+    fn effects_tracks_do_not_touch_objects_or_camera() {
+        let (mut scene, id) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(EFFECTS_ID, Property::Flash, 0.0, 1.0, Easing::Linear);
+        scene.apply_timeline(0.0);
+        assert_eq!(scene.get(id).unwrap().color[3], 1.0);
+        assert_eq!(scene.camera.shake, 0.0);
+    }
+
+    #[test]
+    fn hidden_effects_track_is_skipped() {
+        let (mut scene, _) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(EFFECTS_ID, Property::Fade, 0.0, 1.0, Easing::Linear);
+        scene
+            .timeline
+            .track_mut(EFFECTS_ID, Property::Fade)
+            .unwrap()
+            .visible = false;
+        scene.apply_timeline(0.0);
+        assert_eq!(scene.effects.fade, 0.0);
+    }
+
+    #[test]
+    fn effects_entry_cannot_be_removed() {
+        let (mut scene, _) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(EFFECTS_ID, Property::Fade, 0.0, 1.0, Easing::Linear);
+        scene.remove(EFFECTS_ID);
+        assert_eq!(scene.timeline.tracks.len(), 1);
+    }
+
+    #[test]
+    fn read_property_covers_effects() {
+        let (mut scene, _) = scene_with_cube();
+        scene.effects.flash = 0.75;
+        assert_eq!(scene.read_property(EFFECTS_ID, Property::Flash), Some(0.75));
+        assert_eq!(scene.read_property(EFFECTS_ID, Property::Fade), Some(0.0));
+    }
+
+    #[test]
+    fn effects_properties_are_classified() {
+        for property in Property::EFFECTS {
+            assert!(property.is_effects());
+            assert!(!property.is_camera());
+            assert!(!property.affects_physics());
+            assert!(!property.drives_body());
         }
     }
 }

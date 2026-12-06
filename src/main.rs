@@ -78,6 +78,7 @@ async fn main() {
         if state.preview_camera {
             let view = editor::camera_view(&scene, &state);
             let fit = (size[0] / FRAME_WIDTH).min(size[1] / FRAME_HEIGHT).max(0.01);
+            let frame = [FRAME_WIDTH * fit, FRAME_HEIGHT * fit];
             let preview = ViewCamera {
                 offset: view.center,
                 zoom: view.zoom * fit,
@@ -85,7 +86,8 @@ async fn main() {
             };
             renderer::draw_scene(&scene, &preview, None, center, size, false);
             renderer::draw_particles(&particles, &preview, center);
-            renderer::draw_letterbox(center, size, [FRAME_WIDTH * fit, FRAME_HEIGHT * fit]);
+            renderer::draw_effects(&scene.effects, center, frame);
+            renderer::draw_letterbox(center, size, frame);
         } else {
             renderer::draw_scene(&scene, &state.camera, state.selected, center, size, true);
             renderer::draw_particles(&particles, &state.camera, center);

@@ -38,6 +38,9 @@
 
 - [Camera](effects/camera.md)
 - [Particles](effects/particles.md)
+- [Fade and Flash](effects/fade-flash.md)
+- [Glow and Shadows]()
+- [Text Reveal]()
 
 # Export and Publishing
 

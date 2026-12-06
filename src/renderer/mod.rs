@@ -248,3 +248,22 @@ pub fn draw_physics_debug(
         }
     }
 }
+
+// draw_effects — added to fix compile error E0425.
+// Called from main.rs:89 in preview_camera mode.
+// Draws fade and flash as full-frame rectangles over the viewport.
+// fade_overlay()/flash_overlay() already clamp alpha internally.
+use crate::core::effects::SceneEffects;
+
+pub fn draw_effects(effects: &SceneEffects, center: [f32; 2], frame: [f32; 2]) {
+    let left = center[0] - frame[0] * 0.5;
+    let top = center[1] - frame[1] * 0.5;
+
+    if let Some(c) = effects.fade_overlay() {
+        draw_rectangle(left, top, frame[0], frame[1], Color::new(c[0], c[1], c[2], c[3]));
+    }
+
+    if let Some(c) = effects.flash_overlay() {
+        draw_rectangle(left, top, frame[0], frame[1], Color::new(c[0], c[1], c[2], c[3]));
+    }
+}

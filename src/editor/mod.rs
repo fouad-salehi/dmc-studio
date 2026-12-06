@@ -8,6 +8,7 @@ use macroquad::prelude::*;
 use crate::animation::Easing;
 use crate::core::body::BodyType;
 use crate::core::camera::{CameraView, CAMERA_ID, FRAME_HEIGHT, FRAME_WIDTH};
+use crate::core::effects::EFFECTS_ID;
 use crate::core::object::{Object, ObjectId, Shape};
 use crate::core::particles::{EmitMode, Emitter, ParticleShape, Preset};
 use crate::core::scene::Scene;
@@ -65,6 +66,10 @@ pub struct EditorState {
     keyboard_captured: bool,
 }
 
+fn is_special(id: ObjectId) -> bool {
+    id == CAMERA_ID || id == EFFECTS_ID
+}
+
 impl EditorState {
     pub fn new(scene: &Scene) -> Self {
         Self {
@@ -120,7 +125,7 @@ impl EditorState {
 
     fn validate_selection(&mut self, scene: &Scene) {
         if let Some(id) = self.selected {
-            if id != CAMERA_ID && scene.get(id).is_none() {
+            if !is_special(id) && scene.get(id).is_none() {
                 self.selected = None;
             }
         }
@@ -283,13 +288,19 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
             {
                 state.selected = Some(CAMERA_ID);
             }
+            if ui
+                .selectable_label(state.selected == Some(EFFECTS_ID), "Effects")
+                .clicked()
+            {
+                state.selected = Some(EFFECTS_ID);
+            }
             for obj in &scene.objects {
                 let is_selected = state.selected == Some(obj.id);
                 if ui.selectable_label(is_selected, &obj.name).clicked() {
                     state.selected = Some(obj.id);
                 }
             }
-            if let Some(id) = state.selected.filter(|id| *id != CAMERA_ID) {
+            if let Some(id) = state.selected.filter(|id| !is_special(*id)) {
                 ui.separator();
                 ui.add_enabled_ui(editing, |ui| {
                     ui.horizontal(|ui| {
@@ -317,6 +328,10 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
                     Some(CAMERA_ID) => {
                         let playhead = state.timeline_view.playhead;
                         ui.add_enabled_ui(editing, |ui| camera_inspector_ui(ui, scene, playhead));
+                    }
+                    Some(EFFECTS_ID) => {
+                        let playhead = state.timeline_view.playhead;
+                        ui.add_enabled_ui(editing, |ui| effects_inspector_ui(ui, scene, playhead));
                     }
                     Some(id) if scene.get(id).is_some() => {
                         let playhead = state.timeline_view.playhead;
@@ -348,25 +363,26 @@ fn scene_ui(ui: &mut egui::Ui, scene: &mut Scene) {
     });
 }
 
-fn camera_key_button(
+fn special_key_button(
     ui: &mut egui::Ui,
     timeline: &mut Timeline,
+    owner: ObjectId,
     property: Property,
     value: f32,
     playhead: f32,
 ) {
     let snapped = timeline.snap(playhead);
     let existing = timeline
-        .track(CAMERA_ID, property)
+        .track(owner, property)
         .and_then(|track| track.curve.key_at(snapped));
     let label = if existing.is_some() { "Unkey" } else { "Key" };
     if ui.small_button(label).clicked() {
         match existing {
             Some(index) => {
-                timeline.remove_key(CAMERA_ID, property, index);
+                timeline.remove_key(owner, property, index);
             }
             None => {
-                timeline.set_key(CAMERA_ID, property, snapped, value, Easing::Linear);
+                timeline.set_key(owner, property, snapped, value, Easing::Linear);
             }
         }
     }
@@ -381,22 +397,22 @@ fn camera_inspector_ui(ui: &mut egui::Ui, scene: &mut Scene, playhead: f32) {
     ui.horizontal(|ui| {
         ui.label("Position");
         ui.add(egui::DragValue::new(&mut camera.position[0]).speed(1.0));
-        camera_key_button(ui, timeline, Property::CameraX, camera.position[0], playhead);
+        special_key_button(ui, timeline, CAMERA_ID, Property::CameraX, camera.position[0], playhead);
         ui.add(egui::DragValue::new(&mut camera.position[1]).speed(1.0));
-        camera_key_button(ui, timeline, Property::CameraY, camera.position[1], playhead);
+        special_key_button(ui, timeline, CAMERA_ID, Property::CameraY, camera.position[1], playhead);
     });
 
     ui.horizontal(|ui| {
         ui.label("Zoom");
         ui.add(egui::DragValue::new(&mut camera.zoom).speed(0.01));
         camera.zoom = camera.zoom.clamp(0.05, 20.0);
-        camera_key_button(ui, timeline, Property::CameraZoom, camera.zoom, playhead);
+        special_key_button(ui, timeline, CAMERA_ID, Property::CameraZoom, camera.zoom, playhead);
     });
 
     ui.horizontal(|ui| {
         ui.label("Rotation");
         ui.add(egui::DragValue::new(&mut camera.rotation).speed(0.5).suffix("°"));
-        camera_key_button(ui, timeline, Property::CameraRotation, camera.rotation, playhead);
+        special_key_button(ui, timeline, CAMERA_ID, Property::CameraRotation, camera.rotation, playhead);
     });
 
     ui.separator();
@@ -405,7 +421,7 @@ fn camera_inspector_ui(ui: &mut egui::Ui, scene: &mut Scene, playhead: f32) {
         ui.label("Amount");
         ui.add(egui::DragValue::new(&mut camera.shake).speed(0.5));
         camera.shake = camera.shake.max(0.0);
-        camera_key_button(ui, timeline, Property::CameraShake, camera.shake, playhead);
+        special_key_button(ui, timeline, CAMERA_ID, Property::CameraShake, camera.shake, playhead);
     });
     ui.horizontal(|ui| {
         ui.label("Frequency");
@@ -436,6 +452,41 @@ fn camera_inspector_ui(ui: &mut egui::Ui, scene: &mut Scene, playhead: f32) {
         ui.add(egui::DragValue::new(&mut camera.follow_smoothing).speed(0.01).suffix("s"));
         camera.follow_smoothing = camera.follow_smoothing.max(0.0);
     });
+}
+
+fn effects_inspector_ui(ui: &mut egui::Ui, scene: &mut Scene, playhead: f32) {
+    let (effects, timeline) = scene.effects_parts();
+
+    ui.label("Effects");
+    ui.separator();
+
+    ui.label("Fade");
+    ui.horizontal(|ui| {
+        ui.label("Amount");
+        ui.add(egui::DragValue::new(&mut effects.fade).speed(0.01));
+        effects.fade = effects.fade.clamp(0.0, 1.0);
+        special_key_button(ui, timeline, EFFECTS_ID, Property::Fade, effects.fade, playhead);
+    });
+    ui.horizontal(|ui| {
+        ui.label("Color");
+        ui.color_edit_button_rgb(&mut effects.fade_color);
+    });
+
+    ui.separator();
+    ui.label("Flash");
+    ui.horizontal(|ui| {
+        ui.label("Amount");
+        ui.add(egui::DragValue::new(&mut effects.flash).speed(0.01));
+        effects.flash = effects.flash.clamp(0.0, 1.0);
+        special_key_button(ui, timeline, EFFECTS_ID, Property::Flash, effects.flash, playhead);
+    });
+    ui.horizontal(|ui| {
+        ui.label("Color");
+        ui.color_edit_button_rgb(&mut effects.flash_color);
+    });
+
+    ui.separator();
+    ui.label("Effects show in Camera Preview.");
 }
 
 fn key_button(
@@ -720,7 +771,7 @@ pub fn handle_shortcuts(scene: &mut Scene, state: &mut EditorState) {
         state.step_frames(scene, 1);
     }
     if is_key_pressed(KeyCode::Delete) || is_key_pressed(KeyCode::Backspace) {
-        if state.selected != Some(CAMERA_ID) {
+        if state.selected.map(|id| !is_special(id)).unwrap_or(false) {
             if let Some(id) = state.selected.take() {
                 scene.remove(id);
             }

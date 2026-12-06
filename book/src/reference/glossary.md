@@ -19,7 +19,7 @@ An emitter mode that releases a fixed number of particles all at once.
 The scene's viewpoint. It has position, zoom, rotation, shake and an optional follow target. See [Camera](../effects/camera.md).
 
 **Camera Preview**
-A Toolbar option that shows the scene through the scene camera instead of the editing view.
+A Toolbar option that shows the scene through the scene camera, with the fade and flash effects, instead of the editing view.
 
 **Collider**
 The shape the physics engine uses to detect collisions. In DMC Studio it matches the visible shape and its final size.
@@ -39,8 +39,17 @@ A body fully controlled by physics.
 **Easing**
 A curve that decides how a value travels between two keyframes. See [Easing](../animation/easing.md).
 
+**Effects**
+The Hierarchy entry that holds the Fade and Flash settings. See [Fade and Flash](../effects/fade-flash.md).
+
 **Emitter**
 An object that releases particles. See [Particles](../effects/particles.md).
+
+**Fade**
+A color laid over the whole camera frame. At 0 the scene is fully visible, at 1 only the color shows.
+
+**Flash**
+A color laid over the camera frame for a short burst, usually white. It works like a fade but is drawn under it.
 
 **Follow**
 A camera setting that makes the camera track an object. The camera's position then becomes an offset from that object.
@@ -118,7 +127,7 @@ An emitter mode that releases particles continuously at a steady rate.
 The panel and data that hold tracks, keyframes and timed impulses.
 
 **Track**
-A row of keyframes for one property of one object, or of the camera.
+A row of keyframes for one property of one object, of the camera or of the effects.
 
 **Transform**
 An object's position, rotation and scale.

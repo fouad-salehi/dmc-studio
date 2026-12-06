@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::body::{BodyType, PhysicsProps};
 use super::camera::{SceneCamera, CAMERA_ID};
+use super::effects::{SceneEffects, EFFECTS_ID};
 use super::object::{Object, ObjectId, Shape};
 use super::particles::{Emitter, Preset};
 use super::timeline::{Property, Timeline};
@@ -13,6 +14,7 @@ pub struct Scene {
     pub gravity: [f32; 2],
     pub timeline: Timeline,
     pub camera: SceneCamera,
+    pub effects: SceneEffects,
     next_id: ObjectId,
 }
 
@@ -23,6 +25,7 @@ impl Default for Scene {
             gravity: [0.0, 980.0],
             timeline: Timeline::default(),
             camera: SceneCamera::default(),
+            effects: SceneEffects::default(),
             next_id: 0,
         }
     }
@@ -68,7 +71,7 @@ impl Scene {
     }
 
     pub fn remove(&mut self, id: ObjectId) {
-        if id == CAMERA_ID {
+        if id == CAMERA_ID || id == EFFECTS_ID {
             return;
         }
         self.objects.retain(|o| o.id != id);
@@ -95,9 +98,15 @@ impl Scene {
         (&mut self.camera, &mut self.timeline, &self.objects)
     }
 
+    pub fn effects_parts(&mut self) -> (&mut SceneEffects, &mut Timeline) {
+        (&mut self.effects, &mut self.timeline)
+    }
+
     pub fn read_property(&self, id: ObjectId, property: Property) -> Option<f32> {
         if id == CAMERA_ID {
             Some(property.read_camera(&self.camera))
+        } else if id == EFFECTS_ID {
+            Some(property.read_effects(&self.effects))
         } else {
             self.get(id).map(|o| property.read(o))
         }
@@ -119,10 +128,12 @@ impl Scene {
     pub fn apply_timeline(&mut self, time: f32) {
         self.timeline.apply(&mut self.objects, time);
         self.timeline.apply_camera(&mut self.camera, time);
+        self.timeline.apply_effects(&mut self.effects, time);
     }
 
     pub fn apply_timeline_visual(&mut self, time: f32) {
         self.timeline.apply_visual(&mut self.objects, time);
         self.timeline.apply_camera(&mut self.camera, time);
+        self.timeline.apply_effects(&mut self.effects, time);
     }
 }
