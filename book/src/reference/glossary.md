@@ -12,6 +12,9 @@ How fast an object rotates, in degrees per second.
 **Body type**
 Static, Dynamic or Kinematic. Decides how an object takes part in physics. See [Body Types](../physics/body-types.md).
 
+**Burst**
+An emitter mode that releases a fixed number of particles all at once.
+
 **Camera**
 The scene's viewpoint. It has position, zoom, rotation, shake and an optional follow target. See [Camera](../effects/camera.md).
 
@@ -28,13 +31,16 @@ A point where two objects touch.
 A drag that slowly reduces speed (linear) or rotation (angular).
 
 **Duration**
-The length of the editable timeline, in seconds.
+The length of the editable timeline, in seconds. For a particle stream, how long it keeps emitting.
 
 **Dynamic body**
 A body fully controlled by physics.
 
 **Easing**
 A curve that decides how a value travels between two keyframes. See [Easing](../animation/easing.md).
+
+**Emitter**
+An object that releases particles. See [Particles](../effects/particles.md).
 
 **Follow**
 A camera setting that makes the camera track an object. The camera's position then becomes an offset from that object.
@@ -72,11 +78,17 @@ The black bars shown around the camera frame in Camera Preview when the window s
 **Object**
 Anything placed in a scene.
 
+**Particle**
+A tiny short-lived shape released by an emitter.
+
 **Phys**
 The setting of a Position or Rotation track that leaves the property to physics while the simulation runs.
 
 **Playhead**
 The orange line on the timeline that marks the moment you are looking at.
+
+**Preset**
+A ready-made set of emitter settings, such as Dust or Explosion.
 
 **Restitution**
 How much speed returns after an impact, which means how bouncy a contact is.
@@ -87,6 +99,9 @@ The container for all objects and global settings such as gravity.
 **Screen space**
 Coordinates measured in window pixels. Changes with pan and zoom.
 
+**Seed**
+A number that decides the randomness of an emitter. The same seed always gives the same particles.
+
 **Shake**
 A small, repeating camera movement used to sell impacts. Its strength is keyframed through the Shake Amount.
 
@@ -95,6 +110,9 @@ A saved copy of the scene taken at `Play` and restored at `Stop`.
 
 **Static body**
 A body that never moves, unless its Position or Rotation is animated.
+
+**Stream**
+An emitter mode that releases particles continuously at a steady rate.
 
 **Timeline**
 The panel and data that hold tracks, keyframes and timed impulses.

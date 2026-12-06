@@ -37,7 +37,7 @@
 # Cinematic Effects
 
 - [Camera](effects/camera.md)
-- [Particles]()
+- [Particles](effects/particles.md)
 
 # Export and Publishing
 

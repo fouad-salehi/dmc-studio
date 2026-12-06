@@ -16,6 +16,7 @@ The list of every object in the scene. Click a name to select that object. The `
 
 - `+ Rectangle` and `+ Circle`: add a new object at the center of the view.
 - `+ Ground`: add a wide static ground below the view.
+- `+ Emitter`: open a menu of particle presets and add an emitter. See [Particles](../effects/particles.md).
 - `Duplicate`: copy the selected object, slightly below and to the right of the original. The copy's name ends with `_copy`.
 - `Delete`: remove the selected object.
 
@@ -30,6 +31,7 @@ The main workspace, where you see the scene and work on it.
 - **Select:** left click an object. When objects overlap, the topmost one (the last in the list) is selected. Hidden objects cannot be selected.
 - **Grid:** faint lines every 100 units. The zero axes are brighter.
 - **Camera frame:** the blue rectangle shows what the scene camera sees.
+- **Emitter marker:** an orange circle shows where a particle emitter sits. It appears only in the editing view.
 
 ## Inspector (Right)
 
@@ -40,10 +42,11 @@ Shows the properties of the selected object and lets you edit them:
 - **Shape:** rectangle size or circle radius
 - **Physics:** body type, mass, friction and more
 - Opacity and color
+- **Particle Emitter:** the settings of a particle emitter, shown only for emitters
 
 Next to Position, Rotation, Scale and Opacity there is a `Key` button. It stores the current value as a keyframe at the playhead. See [Timeline and Keyframes](../animation/timeline-keyframes.md).
 
-When the `Camera` is selected, the Inspector shows the camera settings instead. When nothing is selected, it shows the **scene gravity**.
+When the `Camera` is selected, the Inspector shows the camera settings instead. When nothing is selected, it shows the **scene gravity**. The Inspector scrolls when its content is longer than the window.
 
 ## Timeline (Bottom)
 
@@ -67,3 +70,4 @@ During `Play` or `Pause`, scene editing is locked: the tools, the Hierarchy butt
 - [Scenes and Objects](../concepts/scene-objects.md)
 - [Timeline and Keyframes](../animation/timeline-keyframes.md)
 - [Camera](../effects/camera.md)
+- [Particles](../effects/particles.md)
