@@ -4,7 +4,7 @@ Everything on the screen is built from two concepts: **scenes** and **objects**.
 
 ## What Is It?
 
-A **Scene** is a container that holds all objects and global settings such as gravity. An **Object** is anything you place in the scene: a cube, a ball, a ground.
+A **Scene** is a container that holds all objects and global settings such as gravity, the camera, the effects and the lighting. An **Object** is anything you place in the scene: a cube, a ball, a ground.
 
 An easy comparison: the scene is a theater stage, and objects are the actors and props. Gravity is the law of physics for that whole world.
 
@@ -18,6 +18,8 @@ An easy comparison: the scene is a theater stage, and objects are the actors and
 | **Shape** | geometry: rectangle or circle |
 | **Physics** | physical behavior (mass, friction, body type and more) |
 | **Color** | color and opacity |
+| **Glow** | a soft halo of the object's color, from 0 (none) to 2 |
+| **Casts Shadow** | whether the object throws a soft shadow. On by default |
 
 Each object also has a unique **ID**, created automatically and not shown. The app uses it to tell objects apart even when two objects share a name.
 
@@ -48,13 +50,25 @@ A 100 by 100 rectangle with scale `(2, 1)` becomes 200 by 100 pixels. The physic
 
 Color has four components: red, green, blue and **opacity** (alpha). You pick it with the color box in the Inspector. Zero opacity makes the object invisible, but it still exists and still collides.
 
+## Glow and Shadow
+
+`Glow` and `Casts Shadow` control how the object looks in the light of the scene. The scene's `Lighting` entry decides the direction and strength of the shadows and a global boost for every glow. See [Glow and Shadows](../effects/glow-shadows.md).
+
 ## Drawing Order
 
-Objects are drawn in the order of the Hierarchy list: **lower items in the list are drawn over higher ones**. When two objects overlap, a click selects the upper one.
+Objects are drawn in the order of the Hierarchy list: **lower items in the list are drawn over higher ones**. When two objects overlap, a click selects the upper one. Each object's shadow is drawn just before the object, so it falls on everything above it in the list.
 
 ## Scene Gravity
 
 Gravity is a setting of the scene, not of an object. To see it in the Inspector, select nothing. The default is `(0, 980)`: no horizontal pull and 980 pixels per second squared downward. Set it to zero and objects float like in space.
+
+## The Special Entries
+
+Besides objects, the Hierarchy has three fixed entries that belong to the scene and cannot be deleted or duplicated:
+
+- `Camera`: the viewpoint. See [Camera](../effects/camera.md).
+- `Effects`: fade and flash. See [Fade and Flash](../effects/fade-flash.md).
+- `Lighting`: shadows and the glow boost. See [Glow and Shadows](../effects/glow-shadows.md).
 
 ## Step-by-Step Example
 
@@ -67,6 +81,7 @@ Gravity is a setting of the scene, not of an object. To see it in the Inspector,
 
 - **The object is invisible:** `Visible` is off, the opacity is zero or it is outside the camera view (the `F` key moves the camera to the selected object).
 - **A circle does not change with Y scale:** by design. The X scale defines the radius.
+- **No shadow appears:** shadows are black, so they show only on lighter things. See [Glow and Shadows](../effects/glow-shadows.md).
 
 ## See Also
 

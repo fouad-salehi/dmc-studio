@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::camera::{SceneCamera, CAMERA_ID};
 use super::effects::{SceneEffects, EFFECTS_ID};
+use super::lighting::{SceneLighting, LIGHTING_ID};
 use super::object::{Object, ObjectId};
 use crate::animation::{Curve, Easing};
 
@@ -23,6 +24,11 @@ pub enum Property {
     CameraShake,
     Fade,
     Flash,
+    ShadowOpacity,
+    ShadowAngle,
+    ShadowDistance,
+    ShadowSoftness,
+    GlowBoost,
 }
 
 impl Property {
@@ -48,6 +54,14 @@ impl Property {
 
     pub const EFFECTS: [Property; 2] = [Property::Fade, Property::Flash];
 
+    pub const LIGHTING: [Property; 5] = [
+        Property::ShadowOpacity,
+        Property::ShadowAngle,
+        Property::ShadowDistance,
+        Property::ShadowSoftness,
+        Property::GlowBoost,
+    ];
+
     pub fn label(self) -> &'static str {
         match self {
             Property::PositionX => "Position X",
@@ -66,6 +80,11 @@ impl Property {
             Property::CameraShake => "Camera Shake",
             Property::Fade => "Fade",
             Property::Flash => "Flash",
+            Property::ShadowOpacity => "Shadow Opacity",
+            Property::ShadowAngle => "Shadow Angle",
+            Property::ShadowDistance => "Shadow Distance",
+            Property::ShadowSoftness => "Shadow Softness",
+            Property::GlowBoost => "Glow Boost",
         }
     }
 
@@ -82,6 +101,17 @@ impl Property {
 
     pub fn is_effects(self) -> bool {
         matches!(self, Property::Fade | Property::Flash)
+    }
+
+    pub fn is_lighting(self) -> bool {
+        matches!(
+            self,
+            Property::ShadowOpacity
+                | Property::ShadowAngle
+                | Property::ShadowDistance
+                | Property::ShadowSoftness
+                | Property::GlowBoost
+        )
     }
 
     pub fn affects_physics(self) -> bool {
@@ -119,7 +149,12 @@ impl Property {
             | Property::CameraRotation
             | Property::CameraShake
             | Property::Fade
-            | Property::Flash => 0.0,
+            | Property::Flash
+            | Property::ShadowOpacity
+            | Property::ShadowAngle
+            | Property::ShadowDistance
+            | Property::ShadowSoftness
+            | Property::GlowBoost => 0.0,
         }
     }
 
@@ -140,7 +175,12 @@ impl Property {
             | Property::CameraRotation
             | Property::CameraShake
             | Property::Fade
-            | Property::Flash => {}
+            | Property::Flash
+            | Property::ShadowOpacity
+            | Property::ShadowAngle
+            | Property::ShadowDistance
+            | Property::ShadowSoftness
+            | Property::GlowBoost => {}
         }
     }
 
@@ -178,6 +218,28 @@ impl Property {
         match self {
             Property::Fade => effects.fade = value.clamp(0.0, 1.0),
             Property::Flash => effects.flash = value.clamp(0.0, 1.0),
+            _ => {}
+        }
+    }
+
+    pub fn read_lighting(self, lighting: &SceneLighting) -> f32 {
+        match self {
+            Property::ShadowOpacity => lighting.shadow_opacity,
+            Property::ShadowAngle => lighting.shadow_angle,
+            Property::ShadowDistance => lighting.shadow_distance,
+            Property::ShadowSoftness => lighting.shadow_softness,
+            Property::GlowBoost => lighting.glow_boost,
+            _ => 0.0,
+        }
+    }
+
+    pub fn write_lighting(self, lighting: &mut SceneLighting, value: f32) {
+        match self {
+            Property::ShadowOpacity => lighting.shadow_opacity = value.clamp(0.0, 1.0),
+            Property::ShadowAngle => lighting.shadow_angle = value,
+            Property::ShadowDistance => lighting.shadow_distance = value.clamp(0.0, 500.0),
+            Property::ShadowSoftness => lighting.shadow_softness = value.clamp(0.0, 200.0),
+            Property::GlowBoost => lighting.glow_boost = value.clamp(0.0, 3.0),
             _ => {}
         }
     }
@@ -224,6 +286,10 @@ impl Default for Timeline {
             impulses: Vec::new(),
         }
     }
+}
+
+fn is_special(id: ObjectId) -> bool {
+    id == CAMERA_ID || id == EFFECTS_ID || id == LIGHTING_ID
 }
 
 impl Timeline {
@@ -445,10 +511,24 @@ impl Timeline {
         }
     }
 
+    pub fn apply_lighting(&self, lighting: &mut SceneLighting, time: f32) {
+        for track in self
+            .tracks
+            .iter()
+            .filter(|t| t.visible && t.object == LIGHTING_ID)
+        {
+            if let Some(value) = track.curve.evaluate(time) {
+                track.property.write_lighting(lighting, value);
+            }
+        }
+    }
+
     fn apply_where(&self, objects: &mut [Object], time: f32, include: impl Fn(Property) -> bool) {
-        for track in self.tracks.iter().filter(|t| {
-            t.visible && t.object != CAMERA_ID && t.object != EFFECTS_ID && include(t.property)
-        }) {
+        for track in self
+            .tracks
+            .iter()
+            .filter(|t| t.visible && !is_special(t.object) && include(t.property))
+        {
             let Some(value) = track.curve.evaluate(time) else {
                 continue;
             };
@@ -810,12 +890,14 @@ mod tests {
         for property in Property::CAMERA {
             assert!(property.is_camera());
             assert!(!property.is_effects());
+            assert!(!property.is_lighting());
             assert!(!property.affects_physics());
             assert!(!property.drives_body());
         }
         for property in Property::ALL {
             assert!(!property.is_camera());
             assert!(!property.is_effects());
+            assert!(!property.is_lighting());
         }
     }
 
@@ -895,6 +977,94 @@ mod tests {
         for property in Property::EFFECTS {
             assert!(property.is_effects());
             assert!(!property.is_camera());
+            assert!(!property.is_lighting());
+            assert!(!property.affects_physics());
+            assert!(!property.drives_body());
+        }
+    }
+
+    #[test]
+    fn lighting_tracks_drive_the_scene_lighting() {
+        let (mut scene, _) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(LIGHTING_ID, Property::ShadowAngle, 0.0, 0.0, Easing::Linear);
+        scene
+            .timeline
+            .set_key(LIGHTING_ID, Property::ShadowAngle, 1.0, 90.0, Easing::Linear);
+        scene.apply_timeline_visual(0.5);
+        assert!(close(scene.lighting.shadow_angle, 45.0));
+    }
+
+    #[test]
+    fn lighting_values_are_clamped() {
+        let (mut scene, _) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(LIGHTING_ID, Property::ShadowOpacity, 0.0, 5.0, Easing::Linear);
+        scene
+            .timeline
+            .set_key(LIGHTING_ID, Property::GlowBoost, 0.0, 100.0, Easing::Linear);
+        scene
+            .timeline
+            .set_key(LIGHTING_ID, Property::ShadowSoftness, 0.0, -4.0, Easing::Linear);
+        scene.apply_timeline(0.0);
+        assert_eq!(scene.lighting.shadow_opacity, 1.0);
+        assert_eq!(scene.lighting.glow_boost, 3.0);
+        assert_eq!(scene.lighting.shadow_softness, 0.0);
+    }
+
+    #[test]
+    fn lighting_tracks_do_not_touch_other_parts() {
+        let (mut scene, id) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(LIGHTING_ID, Property::ShadowDistance, 0.0, 99.0, Easing::Linear);
+        scene.apply_timeline(0.0);
+        assert_eq!(scene.get(id).unwrap().transform.position, [0.0, 0.0]);
+        assert_eq!(scene.camera.position, [0.0, 0.0]);
+        assert_eq!(scene.effects.fade, 0.0);
+    }
+
+    #[test]
+    fn hidden_lighting_track_is_skipped() {
+        let (mut scene, _) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(LIGHTING_ID, Property::ShadowOpacity, 0.0, 0.9, Easing::Linear);
+        scene
+            .timeline
+            .track_mut(LIGHTING_ID, Property::ShadowOpacity)
+            .unwrap()
+            .visible = false;
+        scene.apply_timeline(0.0);
+        assert_eq!(scene.lighting.shadow_opacity, 0.5);
+    }
+
+    #[test]
+    fn lighting_entry_cannot_be_removed() {
+        let (mut scene, _) = scene_with_cube();
+        scene
+            .timeline
+            .set_key(LIGHTING_ID, Property::GlowBoost, 0.0, 2.0, Easing::Linear);
+        scene.remove(LIGHTING_ID);
+        assert_eq!(scene.timeline.tracks.len(), 1);
+    }
+
+    #[test]
+    fn read_property_covers_lighting() {
+        let (mut scene, _) = scene_with_cube();
+        scene.lighting.glow_boost = 2.0;
+        assert_eq!(scene.read_property(LIGHTING_ID, Property::GlowBoost), Some(2.0));
+        assert_eq!(scene.read_property(LIGHTING_ID, Property::ShadowOpacity), Some(0.5));
+    }
+
+    #[test]
+    fn lighting_properties_are_classified() {
+        for property in Property::LIGHTING {
+            assert!(property.is_lighting());
+            assert!(!property.is_camera());
+            assert!(!property.is_effects());
             assert!(!property.affects_physics());
             assert!(!property.drives_body());
         }

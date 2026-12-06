@@ -25,8 +25,8 @@ The emitter is an ordinary object, so you can select it, move it, rotate it, dup
 | Preset | Mode | Look |
 |---|---|---|
 | **Dust** | Stream | soft, slow, drifting puffs |
-| **Sparks** | Burst | fast, bright, falling quickly |
-| **Explosion** | Burst | a fireball that flies out in every direction |
+| **Sparks** | Burst | fast, bright, glowing, falling quickly |
+| **Explosion** | Burst | a glowing fireball that flies out in every direction |
 | **Smoke** | Stream | large, dark, rising clouds that grow as they fade |
 | **Debris** | Burst | spinning gray chunks that fall |
 | **Custom** | Stream | a neutral starting point |
@@ -57,6 +57,7 @@ Choosing a preset in the Inspector replaces the settings with that preset's valu
 | **Size Start** and **Size End** | the size at birth and at the end of life, in pixels |
 | **Size Variation** | from 0 to 1. Higher values make some particles smaller |
 | **Spin** | rotation speed of square particles, in degrees per second |
+| **Glow** | from 0 to 2. Gives each particle a soft halo of its own color. See [Glow and Shadows](glow-shadows.md) |
 | **Shape** | `Circle` or `Square` |
 | **Color Start** and **Color End** | the color at birth and at the end of life, including opacity |
 | **Seed** | the number that decides all the randomness |
@@ -112,9 +113,11 @@ An emitter shows at most 4000 particles at once. If you ask for more, the oldest
 - **The orange circle shows in my final picture:** use `Camera Preview`, or turn off `Visible`.
 - **Particles pass through the ground:** they have no collisions. Use a short `Lifetime`, or shape them with `Gravity` and `Drag`.
 - **The scene is slow:** too many particles at once. Reduce `Rate` or `Lifetime`.
+- **There is no glow around the particles:** `Glow` is `0` for that emitter, or the scene's `Glow Boost` is `0`.
 
 ## See Also
 
 - [Camera](camera.md)
+- [Glow and Shadows](glow-shadows.md)
 - [Timeline and Keyframes](../animation/timeline-keyframes.md)
 - [Force and Impulse](../physics/impulse.md)

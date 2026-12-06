@@ -21,6 +21,9 @@ The scene's viewpoint. It has position, zoom, rotation, shake and an optional fo
 **Camera Preview**
 A Toolbar option that shows the scene through the scene camera, with the fade and flash effects, instead of the editing view.
 
+**Casts Shadow**
+An object setting that decides whether the object throws a shadow.
+
 **Collider**
 The shape the physics engine uses to detect collisions. In DMC Studio it matches the visible shape and its final size.
 
@@ -69,6 +72,12 @@ Resistance to sliding between two surfaces.
 **Gizmo**
 The handles drawn on the selected object by the active tool.
 
+**Glow**
+A soft halo of an object's or particle's own color around it. See [Glow and Shadows](../effects/glow-shadows.md).
+
+**Glow Boost**
+A scene-wide multiplier for every glow, set in the Lighting entry.
+
 **Impulse**
 An instantaneous change of speed. See [Force and Impulse](../physics/impulse.md).
 
@@ -83,6 +92,9 @@ A body that moves at a set velocity and ignores gravity and collisions.
 
 **Letterbox**
 The black bars shown around the camera frame in Camera Preview when the window shape does not match 16:9.
+
+**Lighting**
+The Hierarchy entry that holds the shadow settings and the glow boost. See [Glow and Shadows](../effects/glow-shadows.md).
 
 **Object**
 Anything placed in a scene.
@@ -111,6 +123,9 @@ Coordinates measured in window pixels. Changes with pan and zoom.
 **Seed**
 A number that decides the randomness of an emitter. The same seed always gives the same particles.
 
+**Shadow**
+A soft dark copy of an object, shifted away from the light and drawn behind it.
+
 **Shake**
 A small, repeating camera movement used to sell impacts. Its strength is keyframed through the Shake Amount.
 
@@ -127,7 +142,7 @@ An emitter mode that releases particles continuously at a steady rate.
 The panel and data that hold tracks, keyframes and timed impulses.
 
 **Track**
-A row of keyframes for one property of one object, of the camera or of the effects.
+A row of keyframes for one property of one object, of the camera, of the effects or of the lighting.
 
 **Transform**
 An object's position, rotation and scale.

@@ -48,6 +48,7 @@ fn demo_scene() -> Scene {
     let ball = scene.add("Ball_01", Shape::Circle { radius: 50.0 }, [200.0, -150.0]);
     if let Some(obj) = scene.get_mut(ball) {
         obj.color = [1.0, 0.5, 0.1, 1.0];
+        obj.glow = 0.6;
     }
 
     scene
@@ -74,6 +75,7 @@ async fn main() {
         let center = [viewport.center().x, viewport.center().y];
         let size = [viewport.width(), viewport.height()];
         let particles = collect_particles(&scene.objects, &scene.timeline, editor::particle_time(&state));
+        let boost = scene.lighting.glow_boost;
 
         if state.preview_camera {
             let view = editor::camera_view(&scene, &state);
@@ -85,12 +87,12 @@ async fn main() {
                 rotation: view.rotation,
             };
             renderer::draw_scene(&scene, &preview, None, center, size, false);
-            renderer::draw_particles(&particles, &preview, center);
+            renderer::draw_particles(&particles, &preview, center, boost);
             renderer::draw_effects(&scene.effects, center, frame);
             renderer::draw_letterbox(center, size, frame);
         } else {
             renderer::draw_scene(&scene, &state.camera, state.selected, center, size, true);
-            renderer::draw_particles(&particles, &state.camera, center);
+            renderer::draw_particles(&particles, &state.camera, center, boost);
             renderer::draw_physics_debug(
                 &scene,
                 &state.camera,

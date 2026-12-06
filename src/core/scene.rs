@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::body::{BodyType, PhysicsProps};
 use super::camera::{SceneCamera, CAMERA_ID};
 use super::effects::{SceneEffects, EFFECTS_ID};
+use super::lighting::{SceneLighting, LIGHTING_ID};
 use super::object::{Object, ObjectId, Shape};
 use super::particles::{Emitter, Preset};
 use super::timeline::{Property, Timeline};
@@ -15,6 +16,7 @@ pub struct Scene {
     pub timeline: Timeline,
     pub camera: SceneCamera,
     pub effects: SceneEffects,
+    pub lighting: SceneLighting,
     next_id: ObjectId,
 }
 
@@ -26,9 +28,14 @@ impl Default for Scene {
             timeline: Timeline::default(),
             camera: SceneCamera::default(),
             effects: SceneEffects::default(),
+            lighting: SceneLighting::default(),
             next_id: 0,
         }
     }
+}
+
+fn is_special(id: ObjectId) -> bool {
+    id == CAMERA_ID || id == EFFECTS_ID || id == LIGHTING_ID
 }
 
 impl Scene {
@@ -55,6 +62,8 @@ impl Scene {
             visible: true,
             physics,
             emitter: None,
+            glow: 0.0,
+            shadow: true,
         });
         id
     }
@@ -65,13 +74,14 @@ impl Scene {
             object.color = [1.0, 0.6, 0.2, 1.0];
             object.physics.body_type = BodyType::Static;
             object.physics.angular_damping = 0.0;
+            object.shadow = false;
             object.emitter = Some(Emitter::from_preset(preset));
         }
         id
     }
 
     pub fn remove(&mut self, id: ObjectId) {
-        if id == CAMERA_ID || id == EFFECTS_ID {
+        if is_special(id) {
             return;
         }
         self.objects.retain(|o| o.id != id);
@@ -102,11 +112,17 @@ impl Scene {
         (&mut self.effects, &mut self.timeline)
     }
 
+    pub fn lighting_parts(&mut self) -> (&mut SceneLighting, &mut Timeline) {
+        (&mut self.lighting, &mut self.timeline)
+    }
+
     pub fn read_property(&self, id: ObjectId, property: Property) -> Option<f32> {
         if id == CAMERA_ID {
             Some(property.read_camera(&self.camera))
         } else if id == EFFECTS_ID {
             Some(property.read_effects(&self.effects))
+        } else if id == LIGHTING_ID {
+            Some(property.read_lighting(&self.lighting))
         } else {
             self.get(id).map(|o| property.read(o))
         }
@@ -129,11 +145,13 @@ impl Scene {
         self.timeline.apply(&mut self.objects, time);
         self.timeline.apply_camera(&mut self.camera, time);
         self.timeline.apply_effects(&mut self.effects, time);
+        self.timeline.apply_lighting(&mut self.lighting, time);
     }
 
     pub fn apply_timeline_visual(&mut self, time: f32) {
         self.timeline.apply_visual(&mut self.objects, time);
         self.timeline.apply_camera(&mut self.camera, time);
         self.timeline.apply_effects(&mut self.effects, time);
+        self.timeline.apply_lighting(&mut self.lighting, time);
     }
 }

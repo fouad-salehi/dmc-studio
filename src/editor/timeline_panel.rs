@@ -4,6 +4,7 @@ use super::EditorState;
 use crate::animation::{Easing, Keyframe};
 use crate::core::camera::CAMERA_ID;
 use crate::core::effects::EFFECTS_ID;
+use crate::core::lighting::LIGHTING_ID;
 use crate::core::object::ObjectId;
 use crate::core::scene::Scene;
 use crate::core::timeline::{ControlSource, Property};
@@ -76,7 +77,7 @@ fn playhead_color() -> egui::Color32 {
 }
 
 fn is_special(id: ObjectId) -> bool {
-    id == CAMERA_ID || id == EFFECTS_ID
+    id == CAMERA_ID || id == EFFECTS_ID || id == LIGHTING_ID
 }
 
 impl EditorState {
@@ -195,6 +196,7 @@ fn transport_row(ui: &mut egui::Ui, scene: &mut Scene, state: &mut EditorState, 
                 let properties: &[Property] = match selected {
                     Some(CAMERA_ID) => &Property::CAMERA,
                     Some(EFFECTS_ID) => &Property::EFFECTS,
+                    Some(LIGHTING_ID) => &Property::LIGHTING,
                     _ => &Property::ALL,
                 };
                 for property in properties.iter().copied() {
@@ -267,6 +269,8 @@ fn tracks_area(
                 "Camera"
             } else if track.object == EFFECTS_ID {
                 "Effects"
+            } else if track.object == LIGHTING_ID {
+                "Lighting"
             } else {
                 scene
                     .get(track.object)
@@ -354,8 +358,8 @@ fn ruler_row(
         let clip = painter.clip_rect();
         painter.rect_filled(rect, 0.0, egui::Color32::from_gray(34));
 
-        let major = egui::Stroke::new(1.0, egui::Color32::from_gray(150));
-        let minor = egui::Stroke::new(1.0, egui::Color32::from_gray(80));
+        let major = egui::Stroke::new(1.0_f32, egui::Color32::from_gray(150));
+        let minor = egui::Stroke::new(1.0_f32, egui::Color32::from_gray(80));
         let text_color = egui::Color32::from_gray(180);
 
         let first_second = ((clip.left() - rect.left()) / zoom).floor().max(0.0) as i32;
@@ -395,7 +399,7 @@ fn ruler_row(
         let head_x = rect.left() + head_time * zoom;
         painter.line_segment(
             [egui::pos2(head_x, rect.top()), egui::pos2(head_x, rect.bottom())],
-            egui::Stroke::new(2.0, playhead_color()),
+            egui::Stroke::new(2.0_f32, playhead_color()),
         );
 
         if editing && (response.clicked() || response.dragged()) {
@@ -417,7 +421,7 @@ fn diamond(painter: &egui::Painter, x: f32, y: f32, color: egui::Color32) {
     painter.add(egui::Shape::convex_polygon(
         points,
         color,
-        egui::Stroke::new(1.0, egui::Color32::BLACK),
+        egui::Stroke::new(1.0_f32, egui::Color32::BLACK),
     ));
 }
 
@@ -486,7 +490,7 @@ fn track_row(
                     egui::pos2(key_x(pair[0].time), y),
                     egui::pos2(key_x(pair[1].time), y),
                 ],
-                egui::Stroke::new(1.0, egui::Color32::from_gray(70)),
+                egui::Stroke::new(1.0_f32, egui::Color32::from_gray(70)),
             );
         }
 
@@ -505,7 +509,7 @@ fn track_row(
         let head_x = key_x(head_time);
         painter.line_segment(
             [egui::pos2(head_x, rect.top()), egui::pos2(head_x, rect.bottom())],
-            egui::Stroke::new(2.0, playhead_color()),
+            egui::Stroke::new(2.0_f32, playhead_color()),
         );
 
         if !editing {
@@ -629,7 +633,7 @@ fn impulse_lane(
             let x = x_of(row.time);
             painter.line_segment(
                 [egui::pos2(x, rect.top() + 4.0), egui::pos2(x, rect.bottom())],
-                egui::Stroke::new(2.0, marker_color),
+                egui::Stroke::new(2.0_f32, marker_color),
             );
             painter.add(egui::Shape::convex_polygon(
                 vec![
@@ -638,14 +642,14 @@ fn impulse_lane(
                     egui::pos2(x, rect.top() + 10.0),
                 ],
                 marker_color,
-                egui::Stroke::new(0.0, egui::Color32::TRANSPARENT),
+                egui::Stroke::new(0.0_f32, egui::Color32::TRANSPARENT),
             ));
         }
 
         let head_x = x_of(head_time);
         painter.line_segment(
             [egui::pos2(head_x, rect.top()), egui::pos2(head_x, rect.bottom())],
-            egui::Stroke::new(2.0, playhead_color()),
+            egui::Stroke::new(2.0_f32, playhead_color()),
         );
 
         let hit = |pos: egui::Pos2| -> Option<usize> {

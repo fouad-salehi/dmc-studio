@@ -9,6 +9,7 @@ use crate::animation::Easing;
 use crate::core::body::BodyType;
 use crate::core::camera::{CameraView, CAMERA_ID, FRAME_HEIGHT, FRAME_WIDTH};
 use crate::core::effects::EFFECTS_ID;
+use crate::core::lighting::LIGHTING_ID;
 use crate::core::object::{Object, ObjectId, Shape};
 use crate::core::particles::{EmitMode, Emitter, ParticleShape, Preset};
 use crate::core::scene::Scene;
@@ -67,7 +68,7 @@ pub struct EditorState {
 }
 
 fn is_special(id: ObjectId) -> bool {
-    id == CAMERA_ID || id == EFFECTS_ID
+    id == CAMERA_ID || id == EFFECTS_ID || id == LIGHTING_ID
 }
 
 impl EditorState {
@@ -294,6 +295,12 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
             {
                 state.selected = Some(EFFECTS_ID);
             }
+            if ui
+                .selectable_label(state.selected == Some(LIGHTING_ID), "Lighting")
+                .clicked()
+            {
+                state.selected = Some(LIGHTING_ID);
+            }
             for obj in &scene.objects {
                 let is_selected = state.selected == Some(obj.id);
                 if ui.selectable_label(is_selected, &obj.name).clicked() {
@@ -332,6 +339,10 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
                     Some(EFFECTS_ID) => {
                         let playhead = state.timeline_view.playhead;
                         ui.add_enabled_ui(editing, |ui| effects_inspector_ui(ui, scene, playhead));
+                    }
+                    Some(LIGHTING_ID) => {
+                        let playhead = state.timeline_view.playhead;
+                        ui.add_enabled_ui(editing, |ui| lighting_inspector_ui(ui, scene, playhead));
                     }
                     Some(id) if scene.get(id).is_some() => {
                         let playhead = state.timeline_view.playhead;
@@ -489,6 +500,85 @@ fn effects_inspector_ui(ui: &mut egui::Ui, scene: &mut Scene, playhead: f32) {
     ui.label("Effects show in Camera Preview.");
 }
 
+fn lighting_inspector_ui(ui: &mut egui::Ui, scene: &mut Scene, playhead: f32) {
+    let (lighting, timeline) = scene.lighting_parts();
+
+    ui.label("Lighting");
+    ui.separator();
+
+    ui.label("Shadow");
+    ui.horizontal(|ui| {
+        ui.label("Opacity");
+        ui.add(egui::DragValue::new(&mut lighting.shadow_opacity).speed(0.01));
+        lighting.sanitize();
+        special_key_button(
+            ui,
+            timeline,
+            LIGHTING_ID,
+            Property::ShadowOpacity,
+            lighting.shadow_opacity,
+            playhead,
+        );
+    });
+    ui.horizontal(|ui| {
+        ui.label("Angle");
+        ui.add(egui::DragValue::new(&mut lighting.shadow_angle).speed(0.5).suffix("°"));
+        special_key_button(
+            ui,
+            timeline,
+            LIGHTING_ID,
+            Property::ShadowAngle,
+            lighting.shadow_angle,
+            playhead,
+        );
+    });
+    ui.horizontal(|ui| {
+        ui.label("Distance");
+        ui.add(egui::DragValue::new(&mut lighting.shadow_distance).speed(0.5).suffix(" px"));
+        lighting.sanitize();
+        special_key_button(
+            ui,
+            timeline,
+            LIGHTING_ID,
+            Property::ShadowDistance,
+            lighting.shadow_distance,
+            playhead,
+        );
+    });
+    ui.horizontal(|ui| {
+        ui.label("Softness");
+        ui.add(egui::DragValue::new(&mut lighting.shadow_softness).speed(0.5).suffix(" px"));
+        lighting.sanitize();
+        special_key_button(
+            ui,
+            timeline,
+            LIGHTING_ID,
+            Property::ShadowSoftness,
+            lighting.shadow_softness,
+            playhead,
+        );
+    });
+
+    ui.separator();
+    ui.label("Glow");
+    ui.horizontal(|ui| {
+        ui.label("Boost");
+        ui.add(egui::DragValue::new(&mut lighting.glow_boost).speed(0.01));
+        lighting.sanitize();
+        special_key_button(
+            ui,
+            timeline,
+            LIGHTING_ID,
+            Property::GlowBoost,
+            lighting.glow_boost,
+            playhead,
+        );
+    });
+
+    ui.separator();
+    ui.label("Each object sets its own Glow and Casts Shadow.");
+}
+
 fn key_button(
     ui: &mut egui::Ui,
     obj: &Object,
@@ -582,6 +672,7 @@ fn emitter_ui(ui: &mut egui::Ui, emitter: &mut Emitter, start_here: f32) {
     drag_row(ui, "Size End", &mut emitter.size_end, 0.2, " px");
     drag_row(ui, "Size Variation", &mut emitter.size_variation, 0.01, "");
     drag_row(ui, "Spin", &mut emitter.spin, 1.0, "°/s");
+    drag_row(ui, "Glow", &mut emitter.glow, 0.01, "");
 
     egui::ComboBox::from_label("Shape")
         .selected_text(emitter.shape.label())
@@ -706,6 +797,12 @@ fn inspector_ui(ui: &mut egui::Ui, obj: &mut Object, timeline: &mut Timeline, pl
         ui.label("Color");
         ui.color_edit_button_rgba_unmultiplied(&mut obj.color);
     });
+    ui.horizontal(|ui| {
+        ui.label("Glow");
+        ui.add(egui::DragValue::new(&mut obj.glow).speed(0.01));
+        obj.glow = obj.glow.clamp(0.0, 2.0);
+    });
+    ui.checkbox(&mut obj.shadow, "Casts Shadow");
 
     let start_here = timeline.snap(playhead);
     if let Some(emitter) = obj.emitter.as_mut() {

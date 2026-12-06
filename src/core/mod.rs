@@ -1,6 +1,7 @@
 pub mod body;
 pub mod camera;
 pub mod effects;
+pub mod lighting;
 pub mod object;
 pub mod particles;
 pub mod scene;

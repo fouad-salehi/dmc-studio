@@ -82,6 +82,7 @@ pub struct Particle {
     pub rotation: f32,
     pub color: [f32; 4],
     pub shape: ParticleShape,
+    pub glow: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -107,6 +108,7 @@ pub struct Emitter {
     pub shape: ParticleShape,
     pub color_start: [f32; 4],
     pub color_end: [f32; 4],
+    pub glow: f32,
     pub seed: u32,
 }
 
@@ -150,6 +152,7 @@ impl Emitter {
             shape: ParticleShape::Circle,
             color_start: [1.0, 1.0, 1.0, 1.0],
             color_end: [1.0, 1.0, 1.0, 0.0],
+            glow: 0.0,
             seed: 1,
         };
         match preset {
@@ -187,6 +190,7 @@ impl Emitter {
                 shape: ParticleShape::Square,
                 color_start: [1.0, 0.85, 0.4, 1.0],
                 color_end: [1.0, 0.3, 0.05, 0.0],
+                glow: 1.0,
                 ..base
             },
             Preset::Explosion => Emitter {
@@ -204,6 +208,7 @@ impl Emitter {
                 size_variation: 0.5,
                 color_start: [1.0, 0.8, 0.3, 1.0],
                 color_end: [0.9, 0.15, 0.05, 0.0],
+                glow: 1.2,
                 ..base
             },
             Preset::Smoke => Emitter {
@@ -267,6 +272,7 @@ impl Emitter {
         self.size_start = self.size_start.max(0.0);
         self.size_end = self.size_end.max(0.0);
         self.size_variation = self.size_variation.clamp(0.0, 1.0);
+        self.glow = self.glow.clamp(0.0, 2.0);
         for channel in self
             .color_start
             .iter_mut()
@@ -361,6 +367,7 @@ impl Emitter {
             rotation: unit(self.seed, index, 4) * 360.0 + self.spin * age,
             color,
             shape: self.shape,
+            glow: self.glow,
         }
     }
 }
@@ -584,6 +591,7 @@ mod tests {
         emitter.lifetime = -4.0;
         emitter.spread = 900.0;
         emitter.drag = -1.0;
+        emitter.glow = 9.0;
         emitter.color_start = [2.0, -1.0, 0.5, 9.0];
         emitter.sanitize();
         assert_eq!(emitter.rate, MAX_RATE);
@@ -591,7 +599,27 @@ mod tests {
         assert_eq!(emitter.lifetime, 0.05);
         assert_eq!(emitter.spread, 360.0);
         assert_eq!(emitter.drag, 0.0);
+        assert_eq!(emitter.glow, 2.0);
         assert_eq!(emitter.color_start, [1.0, 0.0, 0.5, 1.0]);
+    }
+
+    #[test]
+    fn glow_is_carried_to_particles() {
+        let mut emitter = plain_burst(3);
+        emitter.glow = 1.5;
+        let particles = emitter.particles(0.2, &origin);
+        assert_eq!(particles.len(), 3);
+        for particle in particles {
+            assert_eq!(particle.glow, 1.5);
+        }
+    }
+
+    #[test]
+    fn bright_presets_glow_and_soft_ones_do_not() {
+        assert!(Emitter::from_preset(Preset::Sparks).glow > 0.0);
+        assert!(Emitter::from_preset(Preset::Explosion).glow > 0.0);
+        assert_eq!(Emitter::from_preset(Preset::Smoke).glow, 0.0);
+        assert_eq!(Emitter::from_preset(Preset::Dust).glow, 0.0);
     }
 
     #[test]
