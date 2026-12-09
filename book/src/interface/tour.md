@@ -16,6 +16,7 @@ The list of every object in the scene. Click a name to select that object. Three
 
 - `+ Rectangle` and `+ Circle`: add a new object at the center of the view.
 - `+ Ground`: add a wide static ground below the view.
+- `+ Text`: add a text object. See [Text](../effects/text.md).
 - `+ Emitter`: open a menu of particle presets and add an emitter. See [Particles](../effects/particles.md).
 - `Duplicate`: copy the selected object, slightly below and to the right of the original. The copy's name ends with `_copy`.
 - `Delete`: remove the selected object.
@@ -34,7 +35,7 @@ The main workspace, where you see the scene and work on it.
 - **Grid:** faint lines every 100 units. The zero axes are brighter.
 - **Camera frame:** the blue rectangle shows what the scene camera sees.
 - **Emitter marker:** an orange circle shows where a particle emitter sits. It appears only in the editing view.
-- **Shadows and glow** appear on the objects and particles.
+- **Shadows, glow and text** appear on the scene as they will in the final picture.
 
 ## Inspector (Right)
 
@@ -42,10 +43,11 @@ Shows the properties of the selected object and lets you edit them:
 
 - Name and visibility
 - **Transform:** position, rotation and scale
-- **Shape:** rectangle size or circle radius
+- **Shape:** rectangle size or circle radius (not shown for text)
 - **Physics:** body type, mass, friction and more
 - Opacity and color, `Glow` and `Casts Shadow`
 - **Particle Emitter:** the settings of a particle emitter, shown only for emitters
+- **Text:** the words, size and reveal, shown only for text objects
 
 Next to Position, Rotation, Scale and Opacity there is a `Key` button. It stores the current value as a keyframe at the playhead. See [Timeline and Keyframes](../animation/timeline-keyframes.md).
 
@@ -74,5 +76,6 @@ During `Play` or `Pause`, scene editing is locked: the tools, the Hierarchy butt
 - [Timeline and Keyframes](../animation/timeline-keyframes.md)
 - [Camera](../effects/camera.md)
 - [Particles](../effects/particles.md)
+- [Text](../effects/text.md)
 - [Fade and Flash](../effects/fade-flash.md)
 - [Glow and Shadows](../effects/glow-shadows.md)

@@ -34,7 +34,7 @@ A point where two objects touch.
 A drag that slowly reduces speed (linear) or rotation (angular).
 
 **Duration**
-The length of the editable timeline, in seconds. For a particle stream, how long it keeps emitting.
+The length of the editable timeline, in seconds. For a particle stream or a text reveal, how long it takes.
 
 **Dynamic body**
 A body fully controlled by physics.
@@ -50,6 +50,9 @@ An object that releases particles. See [Particles](../effects/particles.md).
 
 **Fade**
 A color laid over the whole camera frame. At 0 the scene is fully visible, at 1 only the color shows.
+
+**Fade Letters**
+A text reveal in which each letter fades in, one after the other.
 
 **Flash**
 A color laid over the camera frame for a short burst, usually white. It works like a fade but is drawn under it.
@@ -73,7 +76,7 @@ Resistance to sliding between two surfaces.
 The handles drawn on the selected object by the active tool.
 
 **Glow**
-A soft halo of an object's or particle's own color around it. See [Glow and Shadows](../effects/glow-shadows.md).
+A soft halo of an object's, a text's or a particle's own color around it. See [Glow and Shadows](../effects/glow-shadows.md).
 
 **Glow Boost**
 A scene-wide multiplier for every glow, set in the Lighting entry.
@@ -114,6 +117,9 @@ A ready-made set of emitter settings, such as Dust or Explosion.
 **Restitution**
 How much speed returns after an impact, which means how bouncy a contact is.
 
+**Reveal**
+The way a text object appears over time: None, Typewriter, Fade or Fade Letters. See [Text](../effects/text.md).
+
 **Scene**
 The container for all objects and global settings such as gravity.
 
@@ -138,6 +144,9 @@ A body that never moves, unless its Position or Rotation is animated.
 **Stream**
 An emitter mode that releases particles continuously at a steady rate.
 
+**Text object**
+An object that draws words and can reveal them over time. See [Text](../effects/text.md).
+
 **Timeline**
 The panel and data that hold tracks, keyframes and timed impulses.
 
@@ -146,6 +155,9 @@ A row of keyframes for one property of one object, of the camera, of the effects
 
 **Transform**
 An object's position, rotation and scale.
+
+**Typewriter**
+A text reveal in which the letters appear one after another.
 
 **Viewport**
 The central area where the scene is displayed and edited.

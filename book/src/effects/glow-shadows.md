@@ -32,7 +32,7 @@ All five have a `Key` button, so you can animate them. You can also add them fro
 
 ### Shadows
 
-Every object casts a shadow by default. Untick `Casts Shadow` in an object's Inspector to turn it off for that object. Particle emitters never cast shadows.
+Every shape object casts a shadow by default. Untick `Casts Shadow` in an object's Inspector to turn it off for that object. Particle emitters and text objects never cast shadows.
 
 Shadows are drawn just before the object that casts them. That means a shadow falls on everything that appears **earlier** in the Hierarchy list, such as a ground, and stays under its own object. Objects that appear later in the list are drawn over it.
 
@@ -44,7 +44,8 @@ The opacity of an object also fades its shadow: a half-transparent object casts 
 
 Every object and every particle emitter has a **Glow** value from 0 to 2. The default is `0`, which means no glow. A value of `1` makes a clear halo, and `2` makes a large bright one.
 
-- For an object, the halo has the object's own color and grows outward from its edge. A rectangle gets a rectangular halo and a circle gets a round one.
+- For a shape object, the halo has the object's own color and grows outward from its edge. A rectangle gets a rectangular halo and a circle gets a round one.
+- For a text object, the halo is a soft, slightly larger copy of the text in the text's color. See [Text](text.md).
 - For an emitter, each particle gets a round halo in its own color. `Sparks` and `Explosion` have glow by default, and `Dust`, `Smoke` and `Debris` have none.
 - The scene's `Glow Boost` multiplies all of them. Set it to `0` to switch every glow off at once, or key it up for a moment to make the whole scene flare.
 
@@ -86,5 +87,6 @@ The `Lighting` tracks always run during `Play`, like the camera and effects trac
 ## See Also
 
 - [Particles](particles.md)
+- [Text](text.md)
 - [Fade and Flash](fade-flash.md)
 - [Scenes and Objects](../concepts/scene-objects.md)

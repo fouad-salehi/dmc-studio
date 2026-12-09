@@ -4,7 +4,7 @@ Everything on the screen is built from two concepts: **scenes** and **objects**.
 
 ## What Is It?
 
-A **Scene** is a container that holds all objects and global settings such as gravity, the camera, the effects and the lighting. An **Object** is anything you place in the scene: a cube, a ball, a ground.
+A **Scene** is a container that holds all objects and global settings such as gravity, the camera, the effects and the lighting. An **Object** is anything you place in the scene: a cube, a ball, a ground, a piece of text.
 
 An easy comparison: the scene is a theater stage, and objects are the actors and props. Gravity is the law of physics for that whole world.
 
@@ -22,6 +22,15 @@ An easy comparison: the scene is a theater stage, and objects are the actors and
 | **Casts Shadow** | whether the object throws a soft shadow. On by default |
 
 Each object also has a unique **ID**, created automatically and not shown. The app uses it to tell objects apart even when two objects share a name.
+
+## Kinds of Objects
+
+Most objects are plain shapes. Two special kinds add one extra section to the Inspector:
+
+- **Particle emitters** release particles. See [Particles](../effects/particles.md).
+- **Text objects** draw words and can reveal them over time. See [Text](../effects/text.md).
+
+Both kinds take no part in physics. They never fall and never collide, although their position and rotation can be keyed.
 
 ## Transform
 
@@ -45,6 +54,8 @@ The final size is what you see on screen, and it is the product of the two:
 A 100 by 100 rectangle with scale `(2, 1)` becomes 200 by 100 pixels. The physics engine sees the same final size, so collisions match the shape you see.
 
 > **For circles:** only the X scale applies, so a circle always stays a circle and never becomes an ellipse.
+
+A text object has no `Size` in the Shape section. Its size is set by the text's own `Size` setting.
 
 ## Color
 

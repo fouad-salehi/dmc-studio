@@ -5,9 +5,11 @@ use crate::core::effects::SceneEffects;
 use crate::core::object::{Object, ObjectId, Shape};
 use crate::core::particles::{Particle, ParticleShape};
 use crate::core::scene::Scene;
+use crate::core::text::TextSettings;
 
 const SHADOW_LAYERS: u32 = 8;
 const GLOW_LAYERS: u32 = 6;
+const FONT_RESOLUTION: u16 = 64;
 
 #[derive(Clone, Copy, Debug)]
 pub struct ViewCamera {
@@ -104,6 +106,61 @@ fn draw_grown(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+fn draw_text_object(
+    obj: &Object,
+    text: &TextSettings,
+    camera: &ViewCamera,
+    center: [f32; 2],
+    font: Option<&Font>,
+    time: f32,
+    scale: f32,
+    alpha_mul: f32,
+) {
+    let letters: Vec<char> = text.content.chars().collect();
+    if letters.is_empty() {
+        return;
+    }
+    let alphas = text.letter_alphas(time);
+    let world_size = text.size * obj.transform.scale[0].abs() * scale;
+    let pixels = (world_size * camera.zoom).max(1.0);
+    let font_scale = pixels / FONT_RESOLUTION as f32;
+
+    let full: String = letters.iter().collect();
+    let total = measure_text(&full, font, FONT_RESOLUTION, font_scale);
+    let angle = (obj.transform.rotation - camera.rotation).to_radians();
+    let (s, c) = angle.sin_cos();
+    let origin = camera.world_to_screen(obj.transform.position, center);
+    let half_width = total.width * 0.5;
+    let half_height = total.height * 0.5;
+
+    for (i, letter) in letters.iter().enumerate() {
+        let alpha = alphas[i] * obj.color[3] * alpha_mul;
+        if alpha <= 0.0 {
+            continue;
+        }
+        let prefix: String = letters[..i].iter().collect();
+        let advance = measure_text(&prefix, font, FONT_RESOLUTION, font_scale).width;
+        let local_x = advance - half_width;
+        let local_y = half_height;
+        let x = origin[0] + local_x * c - local_y * s;
+        let y = origin[1] + local_x * s + local_y * c;
+        draw_text_ex(
+            &letter.to_string(),
+            x,
+            y,
+            TextParams {
+                font,
+                font_size: FONT_RESOLUTION,
+                font_scale,
+                rotation: angle,
+                color: Color::new(obj.color[0], obj.color[1], obj.color[2], alpha.clamp(0.0, 1.0)),
+                ..Default::default()
+            },
+        );
+    }
+}
+
 pub fn draw_scene(
     scene: &Scene,
     camera: &ViewCamera,
@@ -111,6 +168,8 @@ pub fn draw_scene(
     center: [f32; 2],
     size: [f32; 2],
     editor_view: bool,
+    font: Option<&Font>,
+    time: f32,
 ) {
     if editor_view {
         draw_grid(camera, center, size);
@@ -129,6 +188,28 @@ pub fn draw_scene(
         let color = Color::new(obj.color[0], obj.color[1], obj.color[2], obj.color[3]);
         let is_selected = selected == Some(obj.id);
         let is_emitter = obj.emitter.is_some();
+        let glow = obj.glow.clamp(0.0, 2.0) * boost;
+
+        if let Some(text) = &obj.text {
+            if glow > 0.0 {
+                for k in (1..=3).rev() {
+                    let grow = 1.0 + 0.05 * k as f32 * glow;
+                    let alpha = 0.12 * glow.min(2.0);
+                    draw_text_object(obj, text, camera, center, font, time, grow, alpha);
+                }
+            }
+            draw_text_object(obj, text, camera, center, font, time, 1.0, 1.0);
+            if is_selected {
+                if let Some(corners) = obj.world_corners() {
+                    for i in 0..4 {
+                        let a = camera.world_to_screen(corners[i], center);
+                        let b = camera.world_to_screen(corners[(i + 1) % 4], center);
+                        draw_line(a[0], a[1], b[0], b[1], 2.0, outline);
+                    }
+                }
+            }
+            continue;
+        }
 
         let shadow_strength = (lighting.shadow_opacity * obj.color[3]).clamp(0.0, 0.95);
         if !is_emitter && obj.shadow && shadow_strength > 0.0 {
@@ -140,7 +221,6 @@ pub fn draw_scene(
             }
         }
 
-        let glow = obj.glow.clamp(0.0, 2.0) * boost;
         if !is_emitter && glow > 0.0 && obj.color[3] > 0.0 {
             let spread = 40.0 * glow;
             let alpha = (0.10 * glow.min(2.0) * obj.color[3]).clamp(0.0, 0.6);

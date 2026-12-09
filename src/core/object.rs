@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::body::PhysicsProps;
 use super::particles::Emitter;
+use super::text::TextSettings;
 use super::transform::Transform;
 
 pub type ObjectId = u64;
@@ -22,11 +23,16 @@ pub struct Object {
     pub visible: bool,
     pub physics: PhysicsProps,
     pub emitter: Option<Emitter>,
+    pub text: Option<TextSettings>,
     pub glow: f32,
     pub shadow: bool,
 }
 
 impl Object {
+    pub fn is_visual_only(&self) -> bool {
+        self.emitter.is_some() || self.text.is_some()
+    }
+
     pub fn world_corners(&self) -> Option<[[f32; 2]; 4]> {
         match self.shape {
             Shape::Rectangle { width, height } => {
@@ -85,6 +91,8 @@ impl Object {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::body::BodyType;
+    use crate::core::particles::Preset;
     use crate::core::scene::Scene;
 
     fn close(a: f32, b: f32) -> bool {
@@ -98,6 +106,8 @@ mod tests {
         let object = scene.get(id).unwrap();
         assert_eq!(object.glow, 0.0);
         assert!(object.shadow);
+        assert!(object.text.is_none());
+        assert!(!object.is_visual_only());
     }
 
     #[test]
@@ -127,5 +137,41 @@ mod tests {
         assert!(close(scene.get(ball).unwrap().grown_radius(10.0).unwrap(), 60.0));
         assert!(scene.get(ball).unwrap().grown_corners([0.0, 0.0], 10.0).is_none());
         assert!(scene.get(cube).unwrap().grown_radius(10.0).is_none());
+    }
+
+    #[test]
+    fn text_and_emitter_objects_are_visual_only() {
+        let mut scene = Scene::new();
+        let text = scene.add_text([0.0, 0.0]);
+        let emitter = scene.add_emitter(Preset::Dust, [0.0, 0.0]);
+        assert!(scene.get(text).unwrap().is_visual_only());
+        assert!(scene.get(emitter).unwrap().is_visual_only());
+    }
+
+    #[test]
+    fn new_text_is_static_without_shadow_and_sized_to_its_content() {
+        let mut scene = Scene::new();
+        let id = scene.add_text([10.0, 20.0]);
+        let object = scene.get(id).unwrap();
+        assert_eq!(object.physics.body_type, BodyType::Static);
+        assert!(!object.shadow);
+        assert_eq!(object.transform.position, [10.0, 20.0]);
+        let expected = object.text.as_ref().unwrap().estimated_size();
+        match object.shape {
+            Shape::Rectangle { width, height } => {
+                assert!(close(width, expected[0]));
+                assert!(close(height, expected[1]));
+            }
+            Shape::Circle { .. } => panic!("text should use a rectangle"),
+        }
+    }
+
+    #[test]
+    fn duplicating_text_copies_its_settings() {
+        let mut scene = Scene::new();
+        let id = scene.add_text([0.0, 0.0]);
+        scene.get_mut(id).unwrap().text.as_mut().unwrap().content = "Copy me".to_owned();
+        let copy = scene.duplicate(id).unwrap();
+        assert_eq!(scene.get(copy).unwrap().text.as_ref().unwrap().content, "Copy me");
     }
 }

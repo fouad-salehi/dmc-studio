@@ -40,7 +40,8 @@
 - [Particles](effects/particles.md)
 - [Fade and Flash](effects/fade-flash.md)
 - [Glow and Shadows](effects/glow-shadows.md)
-- [Text Reveal]()
+- [Text](effects/text.md)
+- [Motion Blur]()
 
 # Export and Publishing
 

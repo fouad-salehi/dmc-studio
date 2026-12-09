@@ -5,5 +5,6 @@ pub mod lighting;
 pub mod object;
 pub mod particles;
 pub mod scene;
+pub mod text;
 pub mod timeline;
 pub mod transform;

@@ -13,6 +13,7 @@ use crate::core::lighting::LIGHTING_ID;
 use crate::core::object::{Object, ObjectId, Shape};
 use crate::core::particles::{EmitMode, Emitter, ParticleShape, Preset};
 use crate::core::scene::Scene;
+use crate::core::text::{RevealStyle, TextSettings};
 use crate::core::timeline::{Property, Timeline};
 use crate::engine::{PlayMode, Playback};
 use crate::renderer::{DebugView, ViewCamera};
@@ -272,14 +273,20 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
                         state.selected = Some(id);
                     }
                 });
-                ui.menu_button("+ Emitter", |ui| {
-                    for preset in Preset::ALL {
-                        if ui.button(preset.label()).clicked() {
-                            let id = scene.add_emitter(preset, state.camera.offset);
-                            state.selected = Some(id);
-                            ui.close_menu();
-                        }
+                ui.horizontal(|ui| {
+                    if ui.button("+ Text").clicked() {
+                        let id = scene.add_text(state.camera.offset);
+                        state.selected = Some(id);
                     }
+                    ui.menu_button("+ Emitter", |ui| {
+                        for preset in Preset::ALL {
+                            if ui.button(preset.label()).clicked() {
+                                let id = scene.add_emitter(preset, state.camera.offset);
+                                state.selected = Some(id);
+                                ui.close_menu();
+                            }
+                        }
+                    });
                 });
             });
             ui.separator();
@@ -610,6 +617,35 @@ fn drag_row(ui: &mut egui::Ui, label: &str, value: &mut f32, speed: f64, suffix:
     });
 }
 
+fn text_ui(ui: &mut egui::Ui, text: &mut TextSettings, start_here: f32) {
+    ui.separator();
+    ui.label("Text");
+
+    ui.text_edit_singleline(&mut text.content);
+    drag_row(ui, "Size", &mut text.size, 0.5, " px");
+
+    egui::ComboBox::from_label("Reveal")
+        .selected_text(text.style.label())
+        .show_ui(ui, |ui| {
+            for style in RevealStyle::ALL {
+                ui.selectable_value(&mut text.style, style, style.label());
+            }
+        });
+
+    if text.style != RevealStyle::None {
+        ui.horizontal(|ui| {
+            ui.label("Start");
+            ui.add(egui::DragValue::new(&mut text.start).speed(0.01).suffix("s"));
+            if ui.small_button("At playhead").clicked() {
+                text.start = start_here;
+            }
+        });
+        drag_row(ui, "Duration", &mut text.duration, 0.02, " s");
+    }
+
+    text.sanitize();
+}
+
 fn emitter_ui(ui: &mut egui::Ui, emitter: &mut Emitter, start_here: f32) {
     ui.separator();
     ui.label("Particle Emitter");
@@ -724,21 +760,23 @@ fn inspector_ui(ui: &mut egui::Ui, obj: &mut Object, timeline: &mut Timeline, pl
         key_button(ui, obj, timeline, Property::ScaleY, playhead);
     });
 
-    ui.separator();
-    ui.label("Shape");
-    match &mut obj.shape {
-        Shape::Rectangle { width, height } => {
-            ui.horizontal(|ui| {
-                ui.label("Size");
-                ui.add(egui::DragValue::new(width).speed(1.0));
-                ui.add(egui::DragValue::new(height).speed(1.0));
-            });
-        }
-        Shape::Circle { radius } => {
-            ui.horizontal(|ui| {
-                ui.label("Radius");
-                ui.add(egui::DragValue::new(radius).speed(1.0));
-            });
+    if obj.text.is_none() {
+        ui.separator();
+        ui.label("Shape");
+        match &mut obj.shape {
+            Shape::Rectangle { width, height } => {
+                ui.horizontal(|ui| {
+                    ui.label("Size");
+                    ui.add(egui::DragValue::new(width).speed(1.0));
+                    ui.add(egui::DragValue::new(height).speed(1.0));
+                });
+            }
+            Shape::Circle { radius } => {
+                ui.horizontal(|ui| {
+                    ui.label("Radius");
+                    ui.add(egui::DragValue::new(radius).speed(1.0));
+                });
+            }
         }
     }
 
@@ -807,6 +845,11 @@ fn inspector_ui(ui: &mut egui::Ui, obj: &mut Object, timeline: &mut Timeline, pl
     let start_here = timeline.snap(playhead);
     if let Some(emitter) = obj.emitter.as_mut() {
         emitter_ui(ui, emitter, start_here);
+    }
+    if let Some(text) = obj.text.as_mut() {
+        text_ui(ui, text, start_here);
+        let [width, height] = text.estimated_size();
+        obj.shape = Shape::Rectangle { width, height };
     }
 }
 

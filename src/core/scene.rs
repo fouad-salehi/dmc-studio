@@ -6,6 +6,7 @@ use super::effects::{SceneEffects, EFFECTS_ID};
 use super::lighting::{SceneLighting, LIGHTING_ID};
 use super::object::{Object, ObjectId, Shape};
 use super::particles::{Emitter, Preset};
+use super::text::TextSettings;
 use super::timeline::{Property, Timeline};
 use super::transform::Transform;
 
@@ -62,6 +63,7 @@ impl Scene {
             visible: true,
             physics,
             emitter: None,
+            text: None,
             glow: 0.0,
             shadow: true,
         });
@@ -76,6 +78,18 @@ impl Scene {
             object.physics.angular_damping = 0.0;
             object.shadow = false;
             object.emitter = Some(Emitter::from_preset(preset));
+        }
+        id
+    }
+
+    pub fn add_text(&mut self, position: [f32; 2]) -> ObjectId {
+        let settings = TextSettings::default();
+        let [width, height] = settings.estimated_size();
+        let id = self.add("Text", Shape::Rectangle { width, height }, position);
+        if let Some(object) = self.get_mut(id) {
+            object.physics.body_type = BodyType::Static;
+            object.shadow = false;
+            object.text = Some(settings);
         }
         id
     }

@@ -58,6 +58,7 @@ fn demo_scene() -> Scene {
 async fn main() {
     let mut scene = demo_scene();
     let mut state = EditorState::new(&scene);
+    let font = load_ttf_font("assets/font.ttf").await.ok();
 
     loop {
         clear_background(BLACK);
@@ -74,7 +75,8 @@ async fn main() {
 
         let center = [viewport.center().x, viewport.center().y];
         let size = [viewport.width(), viewport.height()];
-        let particles = collect_particles(&scene.objects, &scene.timeline, editor::particle_time(&state));
+        let time = editor::particle_time(&state);
+        let particles = collect_particles(&scene.objects, &scene.timeline, time);
         let boost = scene.lighting.glow_boost;
 
         if state.preview_camera {
@@ -86,12 +88,21 @@ async fn main() {
                 zoom: view.zoom * fit,
                 rotation: view.rotation,
             };
-            renderer::draw_scene(&scene, &preview, None, center, size, false);
+            renderer::draw_scene(&scene, &preview, None, center, size, false, font.as_ref(), time);
             renderer::draw_particles(&particles, &preview, center, boost);
             renderer::draw_effects(&scene.effects, center, frame);
             renderer::draw_letterbox(center, size, frame);
         } else {
-            renderer::draw_scene(&scene, &state.camera, state.selected, center, size, true);
+            renderer::draw_scene(
+                &scene,
+                &state.camera,
+                state.selected,
+                center,
+                size,
+                true,
+                font.as_ref(),
+                time,
+            );
             renderer::draw_particles(&particles, &state.camera, center, boost);
             renderer::draw_physics_debug(
                 &scene,

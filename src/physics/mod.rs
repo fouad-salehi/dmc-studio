@@ -72,9 +72,9 @@ impl PhysicsWorld {
     fn add_object(&mut self, obj: &Object, driven: bool) {
         let p = &obj.physics;
         let t = &obj.transform;
-        let is_emitter = obj.emitter.is_some();
+        let visual_only = obj.is_visual_only();
 
-        let body_type = if is_emitter && p.body_type == BodyType::Dynamic {
+        let body_type = if visual_only && p.body_type == BodyType::Dynamic {
             BodyType::Static
         } else {
             p.body_type
@@ -113,7 +113,7 @@ impl PhysicsWorld {
             .mass(p.mass.max(0.001))
             .friction(p.friction.max(0.0))
             .restitution(p.restitution.max(0.0))
-            .sensor(is_emitter)
+            .sensor(visual_only)
             .build();
 
         let handle = self.bodies.insert(body);
@@ -387,6 +387,27 @@ mod tests {
         let emitter_position = scene.get(emitter).unwrap().transform.position;
         let cube_position = scene.get(cube).unwrap().transform.position;
         assert!(emitter_position[1].abs() < 1.0, "emitter y = {}", emitter_position[1]);
+        assert!(cube_position[0].abs() < 1.0, "cube x = {}", cube_position[0]);
+        assert!(cube_position[1].abs() < 1.0, "cube y = {}", cube_position[1]);
+    }
+
+    #[test]
+    fn text_stays_put_and_does_not_push_bodies() {
+        let mut scene = Scene::new();
+        let text = scene.add_text([0.0, 0.0]);
+        scene.get_mut(text).unwrap().physics.body_type = BodyType::Dynamic;
+        let cube = scene.add(
+            "Cube",
+            Shape::Rectangle { width: 100.0, height: 100.0 },
+            [0.0, 0.0],
+        );
+        scene.get_mut(cube).unwrap().physics.gravity_scale = 0.0;
+
+        run(&mut scene, 60);
+
+        let text_position = scene.get(text).unwrap().transform.position;
+        let cube_position = scene.get(cube).unwrap().transform.position;
+        assert!(text_position[1].abs() < 1.0, "text y = {}", text_position[1]);
         assert!(cube_position[0].abs() < 1.0, "cube x = {}", cube_position[0]);
         assert!(cube_position[1].abs() < 1.0, "cube y = {}", cube_position[1]);
     }
