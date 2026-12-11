@@ -8,6 +8,7 @@ The main screen has five areas. Each has a specific job.
 - **Snap:** when on, movement, rotation and scale stick to round steps. The number next to it is the movement step.
 - **Debug:** three checkboxes, `Shapes`, `Velocity` and `Contacts`, that draw physics information over the scene.
 - **Camera Preview:** shows the scene through the scene camera, with the fade and flash effects. See [Camera](../effects/camera.md).
+- **Export...:** opens the export window. See [Export](../export/export.md).
 - **Undo and Redo:** step backward and forward through your edits.
 
 ## Hierarchy (Left)
@@ -65,9 +66,9 @@ The home of playback and animation:
 - **Impulse:** push the selected object or every object during a simulation, or place timed impulses on the timeline.
 - The ruler with the playhead, one row for each track and an `Impulses` lane.
 
-## While the Simulation Runs
+## While the Simulation or an Export Runs
 
-During `Play` or `Pause`, scene editing is locked: the tools, the Hierarchy buttons, the Inspector, keyframe editing and Undo are disabled. Changing things by hand in the middle of a simulation would mix with the physics result. Selecting objects in the Hierarchy still works, so you can watch their live values and choose the target of an impulse. Press `Stop` to edit again.
+During `Play` or `Pause`, and while an export is running, scene editing is locked: the tools, the Hierarchy buttons, the Inspector, keyframe editing and Undo are disabled. Changing things by hand in the middle of a simulation would mix with the physics result. Selecting objects in the Hierarchy still works, so you can watch their live values and choose the target of an impulse. Press `Stop`, or wait for the export to finish, to edit again.
 
 ## See Also
 
@@ -79,3 +80,4 @@ During `Play` or `Pause`, scene editing is locked: the tools, the Hierarchy butt
 - [Text](../effects/text.md)
 - [Fade and Flash](../effects/fade-flash.md)
 - [Glow and Shadows](../effects/glow-shadows.md)
+- [Export](../export/export.md)

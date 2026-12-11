@@ -41,11 +41,11 @@
 - [Fade and Flash](effects/fade-flash.md)
 - [Glow and Shadows](effects/glow-shadows.md)
 - [Text](effects/text.md)
-- [Motion Blur]()
+- [Motion Blur](effects/motion-blur.md)
 
 # Export and Publishing
 
-- [Export]()
+- [Export](export/export.md)
 - [Running in the Browser]()
 
 # Reference

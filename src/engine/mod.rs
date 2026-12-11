@@ -1,3 +1,5 @@
+pub mod recording;
+
 use crate::core::object::ObjectId;
 use crate::core::scene::Scene;
 use crate::physics::{PhysicsWorld, FIXED_DT};
@@ -22,12 +24,31 @@ pub struct Playback {
     follow_point: Option<[f32; 2]>,
 }
 
-fn follow_target(scene: &Scene) -> Option<[f32; 2]> {
+pub fn follow_target(scene: &Scene) -> Option<[f32; 2]> {
     scene
         .camera
         .follow
         .and_then(|id| scene.get(id))
         .map(|o| o.transform.position)
+}
+
+pub fn smooth_follow(
+    previous: Option<[f32; 2]>,
+    target: Option<[f32; 2]>,
+    smoothing: f32,
+) -> Option<[f32; 2]> {
+    match (target, previous) {
+        (Some(t), Some(p)) => {
+            let k = if smoothing <= 0.0 {
+                1.0
+            } else {
+                1.0 - (-FIXED_DT / smoothing).exp()
+            };
+            Some([p[0] + (t[0] - p[0]) * k, p[1] + (t[1] - p[1]) * k])
+        }
+        (Some(t), None) => Some(t),
+        (None, _) => None,
+    }
 }
 
 impl Playback {
@@ -137,23 +158,10 @@ impl Playback {
 
         self.steps += 1;
         scene.apply_timeline_visual(to);
-        self.update_follow(scene);
-    }
-
-    fn update_follow(&mut self, scene: &Scene) {
-        let target = follow_target(scene);
-        self.follow_point = match (target, self.follow_point) {
-            (Some(t), Some(p)) => {
-                let smoothing = scene.camera.follow_smoothing;
-                let k = if smoothing <= 0.0 {
-                    1.0
-                } else {
-                    1.0 - (-FIXED_DT / smoothing).exp()
-                };
-                Some([p[0] + (t[0] - p[0]) * k, p[1] + (t[1] - p[1]) * k])
-            }
-            (Some(t), None) => Some(t),
-            (None, _) => None,
-        };
+        self.follow_point = smooth_follow(
+            self.follow_point,
+            follow_target(scene),
+            scene.camera.follow_smoothing,
+        );
     }
 }

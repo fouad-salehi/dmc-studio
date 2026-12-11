@@ -1,3 +1,4 @@
+mod export_panel;
 mod gizmo;
 mod history;
 mod timeline_panel;
@@ -17,6 +18,7 @@ use crate::core::text::{RevealStyle, TextSettings};
 use crate::core::timeline::{Property, Timeline};
 use crate::engine::{PlayMode, Playback};
 use crate::renderer::{DebugView, ViewCamera};
+use export_panel::ExportState;
 use history::History;
 use timeline_panel::TimelineView;
 
@@ -60,6 +62,7 @@ pub struct EditorState {
     pub impulse: [f32; 2],
     pub timeline_view: TimelineView,
     pub preview_camera: bool,
+    pub export: ExportState,
     history: History,
     drag: Drag,
     panning: bool,
@@ -93,6 +96,7 @@ impl EditorState {
             impulse: [800.0, -200.0],
             timeline_view: TimelineView::default(),
             preview_camera: false,
+            export: ExportState::default(),
             history: History::new(scene),
             drag: Drag::None,
             panning: false,
@@ -103,7 +107,7 @@ impl EditorState {
     }
 
     fn editing(&self) -> bool {
-        self.playback.mode() == PlayMode::Stopped
+        self.playback.mode() == PlayMode::Stopped && self.export.job.is_none()
     }
 
     pub fn commit(&mut self, scene: &Scene) {
@@ -152,6 +156,10 @@ impl EditorState {
         let time = scene.timeline.frame_to_time(target as u32);
         self.scrub_to(scene, time);
     }
+}
+
+pub fn update_export(state: &mut EditorState, font: Option<&Font>) {
+    export_panel::update(state, font);
 }
 
 pub fn particle_time(state: &EditorState) -> f32 {
@@ -219,6 +227,10 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
             ui.checkbox(&mut state.debug.contacts, "Contacts");
             ui.separator();
             ui.checkbox(&mut state.preview_camera, "Camera Preview");
+            ui.separator();
+            if ui.button("Export...").clicked() {
+                state.export.window_open = true;
+            }
             ui.separator();
             if ui
                 .add_enabled(editing && state.history.can_undo(), egui::Button::new("Undo"))
@@ -366,6 +378,8 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
             });
         });
 
+    export_panel::show_window(ctx, scene, state);
+
     state.pointer_over_ui = ctx.is_pointer_over_area();
     state.keyboard_captured = ctx.wants_keyboard_input();
 
@@ -504,7 +518,7 @@ fn effects_inspector_ui(ui: &mut egui::Ui, scene: &mut Scene, playhead: f32) {
     });
 
     ui.separator();
-    ui.label("Effects show in Camera Preview.");
+    ui.label("Effects show in Camera Preview and in exports.");
 }
 
 fn lighting_inspector_ui(ui: &mut egui::Ui, scene: &mut Scene, playhead: f32) {
@@ -854,7 +868,7 @@ fn inspector_ui(ui: &mut egui::Ui, obj: &mut Object, timeline: &mut Timeline, pl
 }
 
 pub fn handle_shortcuts(scene: &mut Scene, state: &mut EditorState) {
-    if state.keyboard_captured {
+    if state.keyboard_captured || state.export.job.is_some() {
         return;
     }
 

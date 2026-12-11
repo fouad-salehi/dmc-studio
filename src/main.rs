@@ -2,6 +2,7 @@ mod animation;
 mod core;
 mod editor;
 mod engine;
+mod export;
 mod physics;
 mod renderer;
 
@@ -72,6 +73,7 @@ async fn main() {
         editor::handle_shortcuts(&mut scene, &mut state);
         editor::handle_viewport_input(&viewport, &mut scene, &mut state);
         state.playback.update(&mut scene, get_frame_time());
+        editor::update_export(&mut state, font.as_ref());
 
         let center = [viewport.center().x, viewport.center().y];
         let size = [viewport.width(), viewport.height()];

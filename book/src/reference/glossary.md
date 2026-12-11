@@ -9,6 +9,9 @@ The setting of a Position or Rotation track that lets keyframes control the prop
 **Angular velocity**
 How fast an object rotates, in degrees per second.
 
+**Antialiasing**
+Smoothing the jagged edges of shapes. In an export, the picture is drawn at double size and shrunk. See [Export](../export/export.md).
+
 **Body type**
 Static, Dynamic or Kinematic. Decides how an object takes part in physics. See [Body Types](../physics/body-types.md).
 
@@ -34,7 +37,7 @@ A point where two objects touch.
 A drag that slowly reduces speed (linear) or rotation (angular).
 
 **Duration**
-The length of the editable timeline, in seconds. For a particle stream or a text reveal, how long it takes.
+The length of the editable timeline, in seconds. For a particle stream, a text reveal or an export, how long it takes.
 
 **Dynamic body**
 A body fully controlled by physics.
@@ -48,11 +51,17 @@ The Hierarchy entry that holds the Fade and Flash settings. See [Fade and Flash]
 **Emitter**
 An object that releases particles. See [Particles](../effects/particles.md).
 
+**Export**
+Rendering the animation to pictures or a video at final quality. See [Export](../export/export.md).
+
 **Fade**
 A color laid over the whole camera frame. At 0 the scene is fully visible, at 1 only the color shows.
 
 **Fade Letters**
 A text reveal in which each letter fades in, one after the other.
+
+**ffmpeg**
+A free program that DMC Studio uses to encode MP4 and WebM videos.
 
 **Flash**
 A color laid over the camera frame for a short burst, usually white. It works like a fade but is drawn under it.
@@ -64,7 +73,7 @@ A camera setting that makes the camera track an object. The camera's position th
 A push that lasts for a duration. Not available yet.
 
 **FPS**
-Frames per second of the timeline. It sets how finely time is divided.
+Frames per second of the timeline or of an export. It sets how finely time is divided.
 
 **Frame**
 One step of the timeline. Keyframes always sit on whole frames. The camera frame is the 1280 by 720 rectangle the camera sees.
@@ -80,6 +89,9 @@ A soft halo of an object's, a text's or a particle's own color around it. See [G
 
 **Glow Boost**
 A scene-wide multiplier for every glow, set in the Lighting entry.
+
+**Image sequence**
+A folder of numbered pictures, one for each frame of an animation.
 
 **Impulse**
 An instantaneous change of speed. See [Force and Impulse](../physics/impulse.md).
@@ -98,6 +110,9 @@ The black bars shown around the camera frame in Camera Preview when the window s
 
 **Lighting**
 The Hierarchy entry that holds the shadow settings and the glow boost. See [Glow and Shadows](../effects/glow-shadows.md).
+
+**Motion blur**
+A smear along the path of moving things, made by averaging several moments inside the shutter time. Applied during export. See [Motion Blur](../effects/motion-blur.md).
 
 **Object**
 Anything placed in a scene.
@@ -120,6 +135,9 @@ How much speed returns after an impact, which means how bouncy a contact is.
 **Reveal**
 The way a text object appears over time: None, Typewriter, Fade or Fade Letters. See [Text](../effects/text.md).
 
+**Samples**
+How many moments are drawn and averaged for each exported frame to make motion blur.
+
 **Scene**
 The container for all objects and global settings such as gravity.
 
@@ -134,6 +152,9 @@ A soft dark copy of an object, shifted away from the light and drawn behind it.
 
 **Shake**
 A small, repeating camera movement used to sell impacts. Its strength is keyframed through the Shake Amount.
+
+**Shutter**
+How long the imaginary camera shutter stays open for each frame, as a fraction of the frame time. It sets the strength of motion blur.
 
 **Snapshot**
 A saved copy of the scene taken at `Play` and restored at `Stop`.
