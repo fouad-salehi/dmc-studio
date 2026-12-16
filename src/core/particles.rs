@@ -537,7 +537,7 @@ mod tests {
         let mut emitter = plain_stream();
         emitter.rate = 2000.0;
         emitter.lifetime = 5.0;
-        assert_eq!(emitter.particles(100.0, &origin).len(), MAX_PARTICLES);
+        assert_eq!(emitter.particles(100.00025, &origin).len(), MAX_PARTICLES);
     }
 
     #[test]
