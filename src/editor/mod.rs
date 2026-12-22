@@ -1,6 +1,7 @@
 mod export_panel;
 mod gizmo;
 mod history;
+mod project_panel;
 mod timeline_panel;
 
 use egui_macroquad::egui;
@@ -20,6 +21,7 @@ use crate::engine::{PlayMode, Playback};
 use crate::renderer::{DebugView, ViewCamera};
 use export_panel::ExportState;
 use history::History;
+use project_panel::ProjectState;
 use timeline_panel::TimelineView;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -63,6 +65,7 @@ pub struct EditorState {
     pub timeline_view: TimelineView,
     pub preview_camera: bool,
     pub export: ExportState,
+    pub project: ProjectState,
     history: History,
     drag: Drag,
     panning: bool,
@@ -97,6 +100,7 @@ impl EditorState {
             timeline_view: TimelineView::default(),
             preview_camera: false,
             export: ExportState::default(),
+            project: ProjectState::new(scene),
             history: History::new(scene),
             drag: Drag::None,
             panning: false,
@@ -162,6 +166,18 @@ pub fn update_export(state: &mut EditorState, font: Option<&Font>) {
     export_panel::update(state, font);
 }
 
+pub fn update_project(scene: &Scene, state: &mut EditorState) {
+    project_panel::update(scene, state);
+}
+
+pub fn request_quit(state: &mut EditorState) -> bool {
+    project_panel::request_quit(state)
+}
+
+pub fn take_font_request(state: &mut EditorState) -> Option<Option<String>> {
+    state.project.font_request.take()
+}
+
 pub fn particle_time(state: &EditorState) -> f32 {
     if state.playback.mode() != PlayMode::Stopped {
         state.playback.time()
@@ -212,6 +228,12 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
 
     egui::TopBottomPanel::top("toolbar").show(ctx, |ui| {
         ui.horizontal(|ui| {
+            if ui.button("Project...").clicked() {
+                state.project.window_open = true;
+            }
+            let marker = if state.project.dirty { "*" } else { "" };
+            ui.label(format!("{}{}", state.project.project.name, marker));
+            ui.separator();
             ui.add_enabled_ui(editing, |ui| {
                 for (tool, label) in TOOLS {
                     ui.selectable_value(&mut state.tool, tool, label);
@@ -379,6 +401,7 @@ pub fn show_panels(ctx: &egui::Context, scene: &mut Scene, state: &mut EditorSta
         });
 
     export_panel::show_window(ctx, scene, state);
+    project_panel::show_window(ctx, scene, state);
 
     state.pointer_over_ui = ctx.is_pointer_over_area();
     state.keyboard_captured = ctx.wants_keyboard_input();
@@ -888,7 +911,9 @@ pub fn handle_shortcuts(scene: &mut Scene, state: &mut EditorState) {
     let shift = is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift);
 
     if ctrl {
-        if is_key_pressed(KeyCode::Z) && !mouse_busy() {
+        if is_key_pressed(KeyCode::S) {
+            project_panel::save(scene, state);
+        } else if is_key_pressed(KeyCode::Z) && !mouse_busy() {
             if shift {
                 state.redo_now(scene);
             } else {

@@ -4,6 +4,7 @@ mod editor;
 mod engine;
 mod export;
 mod physics;
+mod project;
 mod renderer;
 
 use egui_macroquad::egui;
@@ -16,6 +17,8 @@ use crate::core::particles::collect as collect_particles;
 use crate::core::scene::Scene;
 use crate::editor::EditorState;
 use crate::renderer::ViewCamera;
+
+const DEFAULT_FONT: &str = "assets/font.ttf";
 
 fn window_conf() -> Conf {
     Conf {
@@ -57,11 +60,20 @@ fn demo_scene() -> Scene {
 
 #[macroquad::main(window_conf)]
 async fn main() {
+    prevent_quit();
+
     let mut scene = demo_scene();
     let mut state = EditorState::new(&scene);
-    let font = load_ttf_font("assets/font.ttf").await.ok();
+    let mut font = load_ttf_font(DEFAULT_FONT).await.ok();
 
     loop {
+        if is_quit_requested() {
+            prevent_quit();
+            if !editor::request_quit(&mut state) {
+                std::process::exit(0);
+            }
+        }
+
         clear_background(BLACK);
 
         let mut viewport = egui::Rect::NOTHING;
@@ -74,6 +86,12 @@ async fn main() {
         editor::handle_viewport_input(&viewport, &mut scene, &mut state);
         state.playback.update(&mut scene, get_frame_time());
         editor::update_export(&mut state, font.as_ref());
+        editor::update_project(&scene, &mut state);
+
+        if let Some(request) = editor::take_font_request(&mut state) {
+            let path = request.unwrap_or_else(|| DEFAULT_FONT.to_owned());
+            font = load_ttf_font(&path).await.ok();
+        }
 
         let center = [viewport.center().x, viewport.center().y];
         let size = [viewport.width(), viewport.height()];

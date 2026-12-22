@@ -1,6 +1,12 @@
 # Keyboard Shortcuts
 
-Keyboard shortcuts are disabled while you type in a text field.
+Keyboard shortcuts are disabled while you type in a text field, and while an export is running.
+
+## Project
+
+| Key | Action |
+|---|---|
+| `Ctrl+S` | Save the project. A project that has no file yet opens the Project window so you can name it |
 
 ## Tools
 
@@ -51,3 +57,4 @@ The mouse works in the Viewport only when `Camera Preview` is off.
 - [Transform Tools](../interface/tools.md)
 - [Undo and Redo](../interface/undo-redo.md)
 - [Timeline and Keyframes](../animation/timeline-keyframes.md)
+- [Projects](../project/projects.md)

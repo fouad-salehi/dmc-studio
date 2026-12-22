@@ -1,8 +1,10 @@
 use std::path::PathBuf;
 
+use serde::{Deserialize, Serialize};
+
 pub const WIDTH_PRESETS: [u32; 6] = [640, 854, 1280, 1920, 2560, 3840];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ExportFormat {
     Png,
     PngSequence,
@@ -55,7 +57,8 @@ impl ExportFormat {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ExportSettings {
     pub format: ExportFormat,
     pub width: u32,

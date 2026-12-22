@@ -12,6 +12,12 @@ How fast an object rotates, in degrees per second.
 **Antialiasing**
 Smoothing the jagged edges of shapes. In an export, the picture is drawn at double size and shrunk. See [Export](../export/export.md).
 
+**Asset**
+A file used by a project but kept outside the project file, such as a font. See [Scenes and Assets](../project/scenes-assets.md).
+
+**Autosave**
+A backup copy of the project that is saved automatically while there are unsaved changes. See [Projects](../project/projects.md).
+
 **Body type**
 Static, Dynamic or Kinematic. Decides how an object takes part in physics. See [Body Types](../physics/body-types.md).
 
@@ -129,6 +135,9 @@ The orange line on the timeline that marks the moment you are looking at.
 **Preset**
 A ready-made set of emitter settings, such as Dust or Explosion.
 
+**Project**
+Your work saved in a `.dmc` file: scenes, animation, export settings and the list of assets. See [Projects](../project/projects.md).
+
 **Restitution**
 How much speed returns after an impact, which means how bouncy a contact is.
 
@@ -139,7 +148,7 @@ The way a text object appears over time: None, Typewriter, Fade or Fade Letters.
 How many moments are drawn and averaged for each exported frame to make motion blur.
 
 **Scene**
-The container for all objects and global settings such as gravity.
+One complete setup of objects, animation, camera, effects and lighting. A project can hold several scenes. See [Scenes and Assets](../project/scenes-assets.md).
 
 **Screen space**
 Coordinates measured in window pixels. Changes with pan and zoom.
@@ -179,6 +188,9 @@ An object's position, rotation and scale.
 
 **Typewriter**
 A text reveal in which the letters appear one after another.
+
+**Version**
+The number inside a project file that tells the program which format the file uses, so that older files can be upgraded and newer ones refused. See [Projects](../project/projects.md).
 
 **Viewport**
 The central area where the scene is displayed and edited.

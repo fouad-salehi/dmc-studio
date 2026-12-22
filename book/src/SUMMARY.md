@@ -13,6 +13,11 @@
 - [Transform Tools](interface/tools.md)
 - [Undo and Redo](interface/undo-redo.md)
 
+# Projects and Files
+
+- [Projects](project/projects.md)
+- [Scenes and Assets](project/scenes-assets.md)
+
 # Core Concepts
 
 - [Coordinates and Units](concepts/coordinates-units.md)

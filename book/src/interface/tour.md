@@ -4,6 +4,7 @@ The main screen has five areas. Each has a specific job.
 
 ## Toolbar (Top)
 
+- **Project...:** opens the project window. The name of the project is shown next to it, with a `*` when there are unsaved changes. See [Projects](../project/projects.md).
 - **Tools:** `Select`, `Move`, `Rotate`, `Scale`, `Rectangle` and `Circle`. See [Transform Tools](tools.md).
 - **Snap:** when on, movement, rotation and scale stick to round steps. The number next to it is the movement step.
 - **Debug:** three checkboxes, `Shapes`, `Velocity` and `Contacts`, that draw physics information over the scene.
@@ -68,7 +69,7 @@ The home of playback and animation:
 
 ## While the Simulation or an Export Runs
 
-During `Play` or `Pause`, and while an export is running, scene editing is locked: the tools, the Hierarchy buttons, the Inspector, keyframe editing and Undo are disabled. Changing things by hand in the middle of a simulation would mix with the physics result. Selecting objects in the Hierarchy still works, so you can watch their live values and choose the target of an impulse. Press `Stop`, or wait for the export to finish, to edit again.
+During `Play` or `Pause`, and while an export is running, scene editing is locked: the tools, the Hierarchy buttons, the Inspector, keyframe editing, Undo, saving and switching scenes are disabled. Changing things by hand in the middle of a simulation would mix with the physics result. Selecting objects in the Hierarchy still works, so you can watch their live values and choose the target of an impulse. Press `Stop`, or wait for the export to finish, to edit again.
 
 ## See Also
 
@@ -81,3 +82,4 @@ During `Play` or `Pause`, and while an export is running, scene editing is locke
 - [Fade and Flash](../effects/fade-flash.md)
 - [Glow and Shadows](../effects/glow-shadows.md)
 - [Export](../export/export.md)
+- [Projects](../project/projects.md)
